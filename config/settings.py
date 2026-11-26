@@ -1,0 +1,157 @@
+"""
+CityConnect - Django settings.
+
+Rule: every value that can differ between machines (secrets, hosts, database,
+time zone, timeouts) is read from the environment / .env file with NO fallback.
+If a variable is missing, python-decouple raises UndefinedValueError and the
+app refuses to start, so a mis-configured deploy fails loudly, not silently.
+"""
+from pathlib import Path
+
+import dj_database_url
+from decouple import Csv, config
+
+BASE_DIR = Path(__file__).resolve().parent.parent  # = project root
+
+# ---------------------------------------------------------------------------
+# Core
+# ---------------------------------------------------------------------------
+SECRET_KEY = config('SECRET_KEY')
+DEBUG = config('DEBUG', cast=bool)
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', cast=Csv())
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', cast=Csv())
+
+ROOT_URLCONF = 'config.urls'
+WSGI_APPLICATION = 'config.wsgi.application'
+
+# ---------------------------------------------------------------------------
+# Applications
+# CityConnect has no Django models: all app data lives in tables created by
+# schema/schema.sql and is read/written with parameterised psycopg2 queries.
+# Django's own apps are used only for sessions, messages and static files.
+# ---------------------------------------------------------------------------
+INSTALLED_APPS = [
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'whitenoise.runserver_nostatic',  # must come before staticfiles
+    'django.contrib.staticfiles',
+    'apps.core',
+    'apps.accounts',
+    'apps.social',
+    'apps.messaging',
+    'apps.groups',
+    'apps.events',
+    'apps.adminpanel',
+]
+
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # must be second
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [BASE_DIR / 'templates'],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.request',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
+
+# ---------------------------------------------------------------------------
+# Database
+# Django itself only needs the DB for the session table and the cache table
+# (created once with `migrate` and `createcachetable`). App data goes through
+# apps/core/db.py, which connects with the same DATABASE_URL.
+# ---------------------------------------------------------------------------
+DATABASE_URL = config('DATABASE_URL')
+
+DATABASES = {
+    'default': dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=config('DB_CONN_MAX_AGE', cast=int),
+    )
+}
+
+# Cache is stored in the database so login rate-limiting works across
+# serverless instances (an in-memory cache would reset on every cold start).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache',
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Sessions & security
+# ---------------------------------------------------------------------------
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+SESSION_COOKIE_AGE = config('SESSION_COOKIE_AGE', cast=int)
+SESSION_COOKIE_HTTPONLY = True
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 8},
+    },
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # SECURE_SSL_REDIRECT must stay False: Vercel terminates SSL at the edge.
+    SECURE_SSL_REDIRECT = False
+
+# ---------------------------------------------------------------------------
+# Internationalisation
+# ---------------------------------------------------------------------------
+LANGUAGE_CODE = 'en-us'
+TIME_ZONE = config('TIME_ZONE')
+USE_I18N = True
+USE_TZ = True
+
+# ---------------------------------------------------------------------------
+# Static files (WhiteNoise)
+# User uploads are NOT written to disk (Vercel's filesystem is read-only);
+# avatars are stored in the database instead.
+# ---------------------------------------------------------------------------
+STATIC_URL = '/static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Logging - errors are logged server-side; users only ever see generic text.
+# ---------------------------------------------------------------------------
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {'format': '[{levelname}] {name}: {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'},
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': config('LOG_LEVEL'),
+    },
+}

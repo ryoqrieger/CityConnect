@@ -1,0 +1,32 @@
+"""
+Project-wide constants. Import from here instead of repeating magic values.
+"""
+
+# --- Database ---------------------------------------------------------------
+DB_CONNECT_TIMEOUT = 10  # seconds to wait when opening a connection
+
+# --- Choices (must match the CHECK constraints in schema/schema.sql) --------
+GENDER_CHOICES = ('Male', 'Female', 'Other')
+FRIEND_REQUEST_STATUSES = ('pending', 'accepted', 'declined')
+GROUP_ROLES = ('member', 'admin')
+MATCH_SCOPES = ('city', 'neighborhood')
+
+# --- Pagination (rows per page) ---------------------------------------------
+MATCHES_PER_PAGE = 10
+FRIENDS_PER_PAGE = 10
+REQUESTS_PER_PAGE = 10
+MESSAGES_PER_PAGE = 50
+ADMIN_PER_PAGE = 10
+PAGE_WINDOW = 2  # page links shown on each side of the current page
+
+# --- Ratings ----------------------------------------------------------------
+RATING_MIN = 1
+RATING_MAX = 5
+
+# --- Chat -------------------------------------------------------------------
+CHAT_POLL_SECONDS = 4
+
+# --- Avatars (stored in the database, not on disk) --------------------------
+AVATAR_MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # reject uploads bigger than 2 MB
+AVATAR_SIZE_PX = 256                        # stored image is resized to 256x256
+AVATAR_ALLOWED_TYPES = frozenset({'JPEG', 'PNG', 'WEBP'})
