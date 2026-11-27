@@ -1,0 +1,226 @@
+-- ============================================================
+-- CityConnect database schema (PostgreSQL / Neon)
+--
+-- Run this FIRST in the Neon SQL Editor, then run dummy_data.sql.
+--
+-- WARNING: this file DROPS every CityConnect table before creating it,
+-- so running it again erases all data. Django's own django_session and
+-- django_cache tables are NOT touched (they come from `migrate` and
+-- `createcachetable`).
+-- ============================================================
+
+DROP TABLE IF EXISTS
+    notification, user_rating, event_participation, event,
+    groupcomment, grouppost, user_group, group_interest, grouptable,
+    message, friendrequest, friendship, user_interest, interest,
+    users, neighborhood, city
+CASCADE;
+
+-- ------------------------------------------------------------
+-- Locations
+-- ------------------------------------------------------------
+CREATE TABLE city (
+    city_code  INT PRIMARY KEY,
+    city_name  VARCHAR(50) NOT NULL,
+    country    VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE neighborhood (
+    postal_code INT PRIMARY KEY,
+    area_name   VARCHAR(100) NOT NULL,
+    city_code   INT NOT NULL REFERENCES city(city_code),
+    -- lets other tables prove that a neighborhood belongs to the chosen city
+    UNIQUE (postal_code, city_code)
+);
+
+-- ------------------------------------------------------------
+-- Users
+-- ------------------------------------------------------------
+CREATE TABLE users (
+    userid        SERIAL PRIMARY KEY,
+    username      VARCHAR(50)  NOT NULL,
+    email         VARCHAR(100) NOT NULL,
+    gender        VARCHAR(10)  CHECK (gender IN ('Male', 'Female', 'Other')),
+    password      VARCHAR(255) NOT NULL,                 -- PBKDF2 hash, never plain text
+    city_code     INT,
+    postal_code   INT,
+    bio           TEXT         NOT NULL DEFAULT '',
+    avatar_data   BYTEA,                                 -- resized image stored here (Vercel has no writable disk)
+    avatar_mime   VARCHAR(30),
+    is_admin      BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_restricted BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (city_code) REFERENCES city(city_code),
+    -- the neighborhood must belong to the selected city
+    FOREIGN KEY (postal_code, city_code) REFERENCES neighborhood(postal_code, city_code)
+);
+-- usernames and emails are unique regardless of upper/lower case
+CREATE UNIQUE INDEX users_username_lower_uq ON users (LOWER(username));
+CREATE UNIQUE INDEX users_email_lower_uq    ON users (LOWER(email));
+CREATE INDEX users_city_idx         ON users (city_code);
+CREATE INDEX users_neighborhood_idx ON users (postal_code);
+
+-- ------------------------------------------------------------
+-- Interests
+-- ------------------------------------------------------------
+CREATE TABLE interest (
+    interest_id   SERIAL PRIMARY KEY,
+    interest_name VARCHAR(100) NOT NULL,
+    category      VARCHAR(50)  NOT NULL
+);
+CREATE UNIQUE INDEX interest_name_lower_uq ON interest (LOWER(interest_name));
+
+CREATE TABLE user_interest (
+    userid      INT NOT NULL REFERENCES users(userid)         ON DELETE CASCADE,
+    interest_id INT NOT NULL REFERENCES interest(interest_id) ON DELETE CASCADE,
+    PRIMARY KEY (userid, interest_id)
+);
+CREATE INDEX user_interest_interest_idx ON user_interest (interest_id);
+
+-- ------------------------------------------------------------
+-- Friends
+-- ------------------------------------------------------------
+-- Each friendship is stored ONCE, with the smaller user id first, so
+-- "are A and B friends?" never has to deal with duplicate rows.
+CREATE TABLE friendship (
+    user1_id   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    user2_id   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user1_id, user2_id),
+    CHECK (user1_id < user2_id)
+);
+CREATE INDEX friendship_user2_idx ON friendship (user2_id);
+
+CREATE TABLE friendrequest (
+    request_id   SERIAL PRIMARY KEY,
+    sender_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    receiver_id  INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    status       VARCHAR(20) NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending', 'accepted', 'declined')),
+    request_time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (sender_id <> receiver_id)                     -- you cannot befriend yourself
+);
+-- at most ONE pending request between two people, in either direction
+CREATE UNIQUE INDEX friendrequest_one_pending_uq
+    ON friendrequest (LEAST(sender_id, receiver_id), GREATEST(sender_id, receiver_id))
+    WHERE status = 'pending';
+CREATE INDEX friendrequest_receiver_idx ON friendrequest (receiver_id, status);
+CREATE INDEX friendrequest_sender_idx   ON friendrequest (sender_id, status);
+
+-- ------------------------------------------------------------
+-- Messages
+-- ------------------------------------------------------------
+CREATE TABLE message (
+    message_id  SERIAL PRIMARY KEY,
+    sender_id   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    receiver_id INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    content     TEXT NOT NULL CHECK (BTRIM(content) <> ''),   -- blank messages are rejected
+    "timestamp" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_read     BOOLEAN NOT NULL DEFAULT FALSE,
+    CHECK (sender_id <> receiver_id)
+);
+CREATE INDEX message_sender_receiver_idx ON message (sender_id, receiver_id, message_id);
+CREATE INDEX message_receiver_sender_idx ON message (receiver_id, sender_id, message_id);
+CREATE INDEX message_unread_idx          ON message (receiver_id) WHERE NOT is_read;
+
+-- ------------------------------------------------------------
+-- Groups
+-- ------------------------------------------------------------
+CREATE TABLE grouptable (
+    group_id    SERIAL PRIMARY KEY,
+    group_name  VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_by  INT REFERENCES users(userid) ON DELETE SET NULL,
+    is_private  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE group_interest (
+    group_id    INT NOT NULL REFERENCES grouptable(group_id) ON DELETE CASCADE,
+    interest_id INT NOT NULL REFERENCES interest(interest_id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, interest_id)
+);
+CREATE INDEX group_interest_interest_idx ON group_interest (interest_id);
+
+CREATE TABLE user_group (
+    userid    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    group_id  INT NOT NULL REFERENCES grouptable(group_id) ON DELETE CASCADE,
+    role      VARCHAR(10) NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin')),
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (userid, group_id)
+);
+CREATE INDEX user_group_group_idx ON user_group (group_id);
+
+CREATE TABLE grouppost (
+    post_id   SERIAL PRIMARY KEY,
+    group_id  INT NOT NULL REFERENCES grouptable(group_id) ON DELETE CASCADE,
+    userid    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    content   TEXT NOT NULL CHECK (BTRIM(content) <> ''),
+    post_time TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX grouppost_group_time_idx ON grouppost (group_id, post_time DESC);
+
+CREATE TABLE groupcomment (
+    comment_id   SERIAL PRIMARY KEY,
+    post_id      INT NOT NULL REFERENCES grouppost(post_id) ON DELETE CASCADE,
+    userid       INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    content      TEXT NOT NULL CHECK (BTRIM(content) <> ''),
+    comment_time TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX groupcomment_post_time_idx ON groupcomment (post_id, comment_time);
+
+-- ------------------------------------------------------------
+-- Events
+-- ------------------------------------------------------------
+CREATE TABLE event (
+    event_id          SERIAL PRIMARY KEY,
+    event_name        VARCHAR(100) NOT NULL,
+    event_description TEXT NOT NULL DEFAULT '',
+    event_date        DATE NOT NULL,
+    event_time        TIME NOT NULL,
+    group_id          INT NOT NULL REFERENCES grouptable(group_id) ON DELETE CASCADE,
+    creator_id        INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    city_code         INT,
+    postal_code       INT,
+    capacity          INT CHECK (capacity IS NULL OR capacity > 0),   -- NULL = unlimited
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (city_code) REFERENCES city(city_code),
+    FOREIGN KEY (postal_code, city_code) REFERENCES neighborhood(postal_code, city_code)
+);
+CREATE INDEX event_group_date_idx ON event (group_id, event_date);
+
+CREATE TABLE event_participation (
+    userid   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    event_id INT NOT NULL REFERENCES event(event_id) ON DELETE CASCADE,
+    PRIMARY KEY (userid, event_id)
+);
+CREATE INDEX event_participation_event_idx ON event_participation (event_id);
+
+-- ------------------------------------------------------------
+-- Ratings
+-- ------------------------------------------------------------
+CREATE TABLE user_rating (
+    rater_id   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    ratee_id   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    rating     INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comments   TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (rater_id, ratee_id),
+    CHECK (rater_id <> ratee_id)
+);
+CREATE INDEX user_rating_ratee_idx ON user_rating (ratee_id);
+
+-- ------------------------------------------------------------
+-- Notifications
+-- ------------------------------------------------------------
+CREATE TABLE notification (
+    notification_id SERIAL PRIMARY KEY,
+    recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    notif_type      VARCHAR(50) NOT NULL
+                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_message', 'event_created')),
+    message         TEXT NOT NULL,
+    url             VARCHAR(255) NOT NULL DEFAULT '',
+    is_read         BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX notification_recipient_idx ON notification (recipient_id, is_read, created_at DESC);

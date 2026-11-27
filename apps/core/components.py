@@ -5,6 +5,16 @@ Project-wide constants. Import from here instead of repeating magic values.
 # --- Database ---------------------------------------------------------------
 DB_CONNECT_TIMEOUT = 10  # seconds to wait when opening a connection
 
+# Tables created by schema/schema.sql, in the order they are listed by check_db
+DB_TABLES = (
+    'city', 'neighborhood', 'users', 'interest', 'user_interest',
+    'friendship', 'friendrequest', 'message',
+    'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
+    'event', 'event_participation', 'user_rating', 'notification',
+)
+# Tables created by Django itself (`migrate` and `createcachetable`)
+DJANGO_TABLES = ('django_session', 'django_cache')
+
 # --- Choices (must match the CHECK constraints in schema/schema.sql) --------
 GENDER_CHOICES = ('Male', 'Female', 'Other')
 FRIEND_REQUEST_STATUSES = ('pending', 'accepted', 'declined')
