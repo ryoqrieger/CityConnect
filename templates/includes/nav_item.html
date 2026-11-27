@@ -1,0 +1,14 @@
+{% comment %}
+  One sidebar link. Parameters:
+    num, label, url, color       - what to show
+    match_view, match_view2      - full view names ("app:name") that mark it active
+    match_app                    - an app name that marks it active (all its pages)
+    badge                        - optional count shown as a pill when > 0
+  `view` and `app` come from the {% with %} in sidebar.html.
+{% endcomment %}<a class="nav-item{% if view == match_view or view == match_view2 or app == match_app %} active{% endif %}"
+   data-color="{{ color }}" href="{{ url|default:'#' }}"{% if view == match_view or view == match_view2 or app == match_app %} aria-current="page"{% endif %}>
+  <span class="nav-num">{{ num }}</span>
+  <span class="nav-text">{{ label }}</span>
+  {% if badge %}<span class="nav-badge">{{ badge }}</span>{% endif %}
+  <span class="nav-arrow" aria-hidden="true">↗</span>
+</a>

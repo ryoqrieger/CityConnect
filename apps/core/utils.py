@@ -28,6 +28,16 @@ def parse_page(request, param='page'):
     return max(page, 1)
 
 
+def querystring_without_page(request, param='page'):
+    """
+    The current GET parameters as a URL-encoded string, minus ?page=.
+    Pass it to includes/pagination.html so filters/tabs survive page changes.
+    """
+    params = request.GET.copy()
+    params.pop(param, None)
+    return params.urlencode()
+
+
 def get_page_range(total_pages, page, window=PAGE_WINDOW):
     """
     Windowed page list for the pagination control.

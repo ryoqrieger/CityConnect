@@ -1,0 +1,59 @@
+/* ============================================================
+   VARIABLES - CityConnect design tokens (retro-futuristic)
+   Every colour, size and spacing value used anywhere in the
+   project comes from here. Change a token, the whole site follows.
+   ============================================================ */
+:root {
+  /* Colours */
+  --bg-cream: #F5F0E8;
+  --bg-white: #FFFFFF;
+  --text-black: #1A1A1A;
+  --c-blue: #0066FF;
+  --c-orange: #FF6B35;
+  --c-green: #00C853;
+  --c-purple: #A855F7;
+  --c-yellow: #FFB800;
+
+  /* Text colour that stays readable ON each accent colour.
+     White on green/orange/purple fails contrast, so those use black. */
+  --on-blue: #FFFFFF;
+  --on-orange: var(--text-black);
+  --on-green: var(--text-black);
+  --on-purple: var(--text-black);
+  --on-yellow: var(--text-black);
+
+  --grid-line: rgba(26, 26, 26, 0.04);
+  --shadow-soft: rgba(0, 0, 0, 0.2);
+
+  /* Borders & radii */
+  --border-width: 3px;
+  --border-thick: 3px solid var(--text-black);
+  --border-thin: 2px solid var(--text-black);
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --radius-sm: 8px;
+
+  /* Offset "pop" shadows */
+  --shadow-sm: 4px 4px 0 var(--text-black);
+  --shadow-md: 8px 8px 0 var(--text-black);
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Typography */
+  --font-main: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Layout */
+  --sidebar-width: 280px;
+  --content-max: 1100px;
+  --bp-mobile: 900px; /* documentation only: CSS media queries cannot read variables */
+
+  /* Motion */
+  --ease: 0.15s ease;
+}

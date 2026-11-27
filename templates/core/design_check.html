@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Design Check{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/chat.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Design check</h1>
+  <div class="flex flex-wrap gap-1">
+    <a class="btn btn-sm" href="?as=guest">Guest sidebar</a>
+    <a class="btn btn-sm" href="?as=user">User sidebar</a>
+    <a class="btn btn-sm" href="?as=admin">Admin sidebar</a>
+  </div>
+</div>
+<p class="lead">Temporary page (only available when <code>DEBUG=True</code>) to confirm fonts, colours and every component before real pages are built. It is removed in Sprint 1.</p>
+
+<h3>Colours</h3>
+<div class="card-grid mb-4">
+  <div class="card card-blue"><h3>Blue</h3><p class="mb-0">--c-blue</p></div>
+  <div class="card card-orange"><h3>Orange</h3><p class="mb-0">--c-orange</p></div>
+  <div class="card card-green"><h3>Green</h3><p class="mb-0">--c-green</p></div>
+  <div class="card card-purple"><h3>Purple</h3><p class="mb-0">--c-purple</p></div>
+  <div class="card card-yellow"><h3>Yellow</h3><p class="mb-0">--c-yellow</p></div>
+  <div class="card card-white"><h3>White</h3><p class="mb-0">--bg-white</p></div>
+</div>
+
+<h3>Typography</h3>
+<div class="card card-white mb-4">
+  <h1>Heading one</h1>
+  <h2>Heading two</h2>
+  <h3>Heading three</h3>
+  <p class="lead">Lead paragraph: Find neighbors who share your interests.</p>
+  <p class="mb-0">Body text in Space Grotesk. <a href="#design-check">A link</a> and <strong>bold text</strong>.</p>
+</div>
+
+<h3>Buttons and badges</h3>
+<div class="card card-white mb-4">
+  <div class="flex flex-wrap gap-2 mb-2">
+    <button type="button" class="btn">Default</button>
+    <button type="button" class="btn btn-primary">Primary ↗</button>
+    <button type="button" class="btn btn-secondary">Secondary</button>
+    <button type="button" class="btn btn-success">Success</button>
+    <button type="button" class="btn btn-danger">Danger</button>
+    <button type="button" class="btn btn-dark">Dark</button>
+    <button type="button" class="btn btn-primary" disabled>Disabled</button>
+    <button type="button" class="btn btn-sm btn-primary">Small</button>
+  </div>
+  <div class="flex flex-wrap gap-1">
+    <span class="badge">Plain</span>
+    <span class="badge badge-primary">Primary</span>
+    <span class="badge badge-success">✓ Friends</span>
+    <span class="badge badge-warning">⏳ Pending</span>
+    <span class="badge badge-danger">Restricted</span>
+    <span class="badge badge-purple">Admin</span>
+  </div>
+</div>
+
+<h3>Avatars</h3>
+<div class="card card-white mb-4">
+  <div class="flex items-center gap-2">
+    <div class="avatar avatar-sm">R</div>
+    <div class="avatar avatar-blue">T</div>
+    <div class="avatar avatar-green">N</div>
+    <div class="avatar avatar-lg avatar-orange">M</div>
+  </div>
+</div>
+
+<h3>Cards</h3>
+<div class="card-grid mb-4">
+  <div class="card card-blue clickable">
+    <div class="card-icon">🙋</div>
+    <h3>Clickable card</h3>
+    <p>Hover me to see the lift and offset shadow.</p>
+    <span class="card-link">View ↗</span>
+  </div>
+  <div class="card card-white stat-card">
+    <p class="stat-number">1,247</p>
+    <p class="stat-label">Total users</p>
+  </div>
+  <div class="card card-white">
+    <h3>Empty state</h3>
+    <div class="empty-state"><p>Nothing here yet.</p></div>
+  </div>
+</div>
+
+<h3>Flash messages</h3>
+<div class="alert-stack mb-4">
+  <div class="alert alert-info"><span>Info: a neutral notice.</span><button type="button" class="alert-close" aria-label="Dismiss message">×</button></div>
+  <div class="alert alert-warning"><span>Warning: check this before continuing.</span><button type="button" class="alert-close" aria-label="Dismiss message">×</button></div>
+</div>
+<p class="text-sm text-muted">The success and error messages at the top of the page come from Django's messages framework, so the whole flash pipeline is tested too.</p>
+
+<h3>Form</h3>
+<div class="card card-white max-w-md mb-4">
+  <form method="get" action="">
+    <div class="form-group">
+      <label class="form-label" for="dc-username">Username</label>
+      <input type="text" id="dc-username" class="form-input" placeholder="your_username">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="dc-city">City</label>
+      <select id="dc-city" class="form-select">
+        <option>Dhaka</option>
+        <option>Chattogram</option>
+        <option>Sylhet</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="dc-password">Password</label>
+      <div class="password-wrapper">
+        <input type="password" id="dc-password" class="form-input" placeholder="Min 8 characters">
+        <button type="button" class="password-toggle" data-target="dc-password" aria-label="Show or hide password">◡—◡</button>
+      </div>
+      <p class="form-hint">At least 8 characters, not only numbers.</p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="dc-bio">Bio (error state)</label>
+      <textarea id="dc-bio" class="form-textarea is-invalid" placeholder="Tell us about yourself..."></textarea>
+      <p class="form-error">This field cannot be blank.</p>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Submit ↗</button>
+  </form>
+</div>
+
+<h3>Table</h3>
+<div class="card card-white mb-4">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>User</th><th>Shared interests</th><th>Match</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div class="table-user"><div class="avatar avatar-sm">S</div><strong>sarah_ahmed</strong></div></td>
+          <td>Programming, Photography, Hiking</td>
+          <td><span class="badge badge-primary">3</span></td>
+          <td><button type="button" class="btn btn-sm btn-primary">Add ↗</button></td>
+        </tr>
+        <tr>
+          <td><div class="table-user"><div class="avatar avatar-sm avatar-green">K</div><strong>karim_92</strong></div></td>
+          <td>Programming, Reading</td>
+          <td><span class="badge badge-primary">2</span></td>
+          <td><span class="badge badge-success">✓ Friends</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' with pager=pager %}
+</div>
+
+<h3>Chat</h3>
+<div class="mb-4">
+  <div class="chat-container">
+    <div class="chat-bubble received">Hey! Are you going to the tech meetup this weekend?<div class="chat-meta">karim_92 · 10:30 AM</div></div>
+    <div class="chat-bubble sent">Yes! Want to meet up there?<div class="chat-meta">You · 10:32 AM</div></div>
+  </div>
+  <form class="chat-input-row" method="get" action="">
+    <input type="text" class="form-input" placeholder="Type a message..." aria-label="Message">
+    <button type="submit" class="btn btn-primary">Send ↗</button>
+  </form>
+</div>
+
+<h3>Landing decoration</h3>
+<div class="tunnel-container mb-4">
+  <div class="tunnel-grid"></div>
+  <div class="tunnel-block tunnel-block-1"></div>
+  <div class="tunnel-block tunnel-block-2"></div>
+  <div class="tunnel-block tunnel-block-3"></div>
+  <div class="tunnel-block tunnel-block-4"></div>
+</div>
+{% endblock %}

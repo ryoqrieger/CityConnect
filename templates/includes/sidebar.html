@@ -1,0 +1,100 @@
+{% comment %}
+  Sidebar navigation.
+
+  `{% url ... as some_url %}` is used on purpose: it returns an empty string
+  instead of raising an error when a page does not exist yet, so the sidebar
+  keeps working while later sprints add their routes (missing links fall back
+  to "#"). A hardening test in Sprint 6 checks that every link here resolves.
+
+  Context provided by the Sprint 1 context processor:
+    current_user (dict: userid, username, is_admin) or None for guests
+    unread_messages, unread_notifications (integers)
+{% endcomment %}
+{% url 'core:home' as home_url %}
+{% url 'core:about' as about_url %}
+{% url 'core:search' as search_url %}
+{% url 'core:notifications' as notifications_url %}
+{% url 'accounts:login' as login_url %}
+{% url 'accounts:signup' as signup_url %}
+{% url 'accounts:logout' as logout_url %}
+{% url 'accounts:dashboard' as dashboard_url %}
+{% url 'accounts:similar_interests' as matches_url %}
+{% url 'accounts:profile' as profile_url %}
+{% url 'accounts:change_password' as password_url %}
+{% url 'groups:list' as groups_url %}
+{% url 'social:friends' as friends_url %}
+{% url 'social:manage_requests' as requests_url %}
+{% url 'messaging:inbox' as messages_url %}
+{% url 'adminpanel:dashboard' as admin_url %}
+
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  {% if current_user %}
+    <a class="logo" href="{{ dashboard_url|default:'#' }}">City<span>Connect</span></a>
+
+    <form class="sidebar-search" method="get" action="{{ search_url }}" role="search">
+      <label class="sr-only" for="sidebar-search-input">Search people and groups</label>
+      <input type="search" id="sidebar-search-input" name="q" class="form-input"
+             placeholder="Search..." maxlength="50">
+      <button type="submit" class="btn btn-dark" aria-label="Search">↗</button>
+    </form>
+  {% else %}
+    <a class="logo" href="{{ home_url|default:'#' }}">City<span>Connect</span></a>
+  {% endif %}
+
+  {% with view=request.resolver_match.view_name app=request.resolver_match.app_name %}
+  <nav class="sidebar-nav">
+    {% if current_user %}
+      <div class="nav-group">
+        <span class="nav-group-title">Main</span>
+        {% include 'includes/nav_item.html' with num='01' label='Dashboard' url=dashboard_url color='orange' match_view='accounts:dashboard' %}
+        {% include 'includes/nav_item.html' with num='02' label='Find People' url=matches_url color='green' match_view='accounts:similar_interests' %}
+        {% include 'includes/nav_item.html' with num='03' label='Notifications' url=notifications_url color='blue' match_view='core:notifications' badge=unread_notifications %}
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title">Community</span>
+        {% include 'includes/nav_item.html' with num='04' label='Groups' url=groups_url color='purple' match_app='groups' match_view='events:list' %}
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title">Network</span>
+        {% include 'includes/nav_item.html' with num='05' label='Friends' url=friends_url color='orange' match_view='social:friends' %}
+        {% include 'includes/nav_item.html' with num='06' label='Requests' url=requests_url color='yellow' match_view='social:manage_requests' match_view2='social:sent_requests' %}
+        {% include 'includes/nav_item.html' with num='07' label='Messages' url=messages_url color='green' match_app='messaging' badge=unread_messages %}
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-title">Account</span>
+        {% include 'includes/nav_item.html' with num='08' label='My Profile' url=profile_url color='purple' match_view='accounts:profile' match_view2='accounts:edit_profile' %}
+        {% include 'includes/nav_item.html' with num='09' label='Settings' url=password_url color='yellow' match_view='accounts:change_password' %}
+        {% include 'includes/nav_item.html' with num='10' label='About' url=about_url color='blue' match_view='core:about' %}
+        {% if current_user.is_admin %}
+          {% include 'includes/nav_item.html' with num='11' label='Admin' url=admin_url color='orange' match_app='adminpanel' %}
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="nav-group">
+        <span class="nav-group-title">Welcome</span>
+        {% include 'includes/nav_item.html' with num='01' label='Home' url=home_url color='blue' match_view='core:home' %}
+        {% include 'includes/nav_item.html' with num='02' label='About' url=about_url color='green' match_view='core:about' %}
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title">Account</span>
+        {% include 'includes/nav_item.html' with num='03' label='Sign In' url=login_url color='yellow' match_view='accounts:login' %}
+        {% include 'includes/nav_item.html' with num='04' label='Create Account' url=signup_url color='orange' match_view='accounts:signup' %}
+      </div>
+    {% endif %}
+  </nav>
+  {% endwith %}
+
+  {% if current_user %}
+    <div class="sidebar-footer">
+      <p class="sidebar-user">Signed in as {{ current_user.username }}</p>
+      {# Logout changes state, so it is a POST form (GET must never cause side effects) #}
+      <form method="post" action="{{ logout_url }}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-dark btn-block">Logout ↗</button>
+      </form>
+    </div>
+  {% endif %}
+</aside>

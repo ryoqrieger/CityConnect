@@ -1,0 +1,32 @@
+{% comment %}
+  Reusable pagination control.
+  Usage: {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+    pager       - the Page object from apps.core.utils.paginate()
+    querystring - optional extra GET params to keep (without "page"), e.g. "scope=city"
+{% endcomment %}{% if pager.total_pages > 1 %}
+<nav aria-label="Pagination">
+  <ul class="pagination">
+    {% if pager.has_prev %}
+      <li><a class="page-link" href="?page={{ pager.prev_page }}{% if querystring %}&amp;{{ querystring }}{% endif %}" aria-label="Previous page">←</a></li>
+    {% else %}
+      <li><span class="page-link is-disabled" aria-hidden="true">←</span></li>
+    {% endif %}
+
+    {% for p in pager.page_range %}
+      {% if p is None %}
+        <li><span class="page-gap" aria-hidden="true">…</span></li>
+      {% elif p == pager.page %}
+        <li><span class="page-link is-current" aria-current="page">{{ p }}</span></li>
+      {% else %}
+        <li><a class="page-link" href="?page={{ p }}{% if querystring %}&amp;{{ querystring }}{% endif %}">{{ p }}</a></li>
+      {% endif %}
+    {% endfor %}
+
+    {% if pager.has_next %}
+      <li><a class="page-link" href="?page={{ pager.next_page }}{% if querystring %}&amp;{{ querystring }}{% endif %}" aria-label="Next page">→</a></li>
+    {% else %}
+      <li><span class="page-link is-disabled" aria-hidden="true">→</span></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
