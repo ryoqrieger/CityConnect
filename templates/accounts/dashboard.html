@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Dashboard{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">{% endblock %}
+
+{% block content %}
+{% url 'accounts:profile' as profile_url %}
+{% url 'accounts:edit_profile' as edit_url %}
+{% url 'accounts:similar_interests' as matches_url %}
+{% url 'social:friends' as friends_url %}
+{% url 'groups:list' as groups_url %}
+{% url 'social:manage_requests' as requests_url %}
+
+<div class="welcome">
+  <h2>Hello, {{ current_user.username }} 👋</h2>
+  {% if data and data.city_name %}
+    <p class="text-muted">{{ data.area_name }}, {{ data.city_name }}</p>
+  {% endif %}
+</div>
+
+{% if data %}
+<div class="card-grid mb-4">
+  <div class="card card-white stat-card"><p class="stat-number">{{ data.friends }}</p><p class="stat-label">Friends</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ data.pending_requests }}</p><p class="stat-label">Pending requests</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ data.groups }}</p><p class="stat-label">Groups</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ data.interests }}</p><p class="stat-label">Interests</p></div>
+</div>
+{% endif %}
+
+<div class="card-grid">
+  <a class="card card-blue clickable" href="{{ profile_url|default:'#' }}"><div class="card-icon">🙋</div><h3>My Profile</h3><p>See how others see you.</p><span class="card-link">View ↗</span></a>
+  <a class="card card-orange clickable" href="{{ edit_url|default:'#' }}"><div class="card-icon">✏️</div><h3>Edit Profile</h3><p>Update your bio and interests.</p><span class="card-link">Edit ↗</span></a>
+  <a class="card card-green clickable" href="{{ matches_url|default:'#' }}"><div class="card-icon">🔍</div><h3>Find People</h3><p>Neighbors who share your interests.</p><span class="card-link">Search ↗</span></a>
+  <a class="card card-purple clickable" href="{{ friends_url|default:'#' }}"><div class="card-icon">👥</div><h3>My Friends</h3><p>Chat with your friends.</p><span class="card-link">Open ↗</span></a>
+  <a class="card card-yellow clickable" href="{{ groups_url|default:'#' }}"><div class="card-icon">🏘️</div><h3>Groups</h3><p>Join groups and events.</p><span class="card-link">Browse ↗</span></a>
+  <a class="card card-white clickable" href="{{ requests_url|default:'#' }}"><div class="card-icon">📨</div><h3>Requests</h3><p>Accept or decline friend requests.</p><span class="card-link">Manage ↗</span></a>
+</div>
+{% endblock %}

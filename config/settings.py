@@ -51,6 +51,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'apps.accounts.middleware.CurrentUserMiddleware',  # must come after sessions + messages
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -63,6 +64,7 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.messages.context_processors.messages',
+                'apps.core.context_processors.current_user',
             ],
         },
     },
@@ -98,6 +100,11 @@ CACHES = {
 SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 SESSION_COOKIE_AGE = config('SESSION_COOKIE_AGE', cast=int)
 SESSION_COOKIE_HTTPONLY = True
+
+# Login rate limit: after this many wrong passwords for one username from one
+# IP address, further attempts are blocked until the window has passed.
+LOGIN_MAX_ATTEMPTS = config('LOGIN_MAX_ATTEMPTS', cast=int)
+LOGIN_WINDOW_SECONDS = config('LOGIN_WINDOW_SECONDS', cast=int)
 
 AUTH_PASSWORD_VALIDATORS = [
     {

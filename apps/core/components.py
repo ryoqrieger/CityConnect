@@ -40,3 +40,9 @@ CHAT_POLL_SECONDS = 4
 AVATAR_MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # reject uploads bigger than 2 MB
 AVATAR_SIZE_PX = 256                        # stored image is resized to 256x256
 AVATAR_ALLOWED_TYPES = frozenset({'JPEG', 'PNG', 'WEBP'})
+
+# --- Login sessions ---------------------------------------------------------
+SESSION_USER_KEY = 'user_id'          # session key holding the logged-in user id
+SESSION_FINGERPRINT_KEY = 'pw_fp'     # changes when the password changes (logs out other devices)
+USERNAME_MIN_LENGTH = 3
+USERNAME_MAX_LENGTH = 30

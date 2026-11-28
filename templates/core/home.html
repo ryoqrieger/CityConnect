@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+{% url 'accounts:signup' as signup_url %}
+{% url 'accounts:login' as login_url %}
+<div class="tunnel-container mb-4">
+  <div class="tunnel-grid"></div>
+  <div class="tunnel-block tunnel-block-1"></div>
+  <div class="tunnel-block tunnel-block-2"></div>
+  <div class="tunnel-block tunnel-block-3"></div>
+  <div class="tunnel-block tunnel-block-4"></div>
+  <div class="tunnel-block tunnel-block-5"></div>
+  <div class="tunnel-block tunnel-block-6"></div>
+</div>
+<h1>Find your people, right in your neighborhood.</h1>
+<p class="lead max-w-md">CityConnect matches you with neighbors who share your interests, lets you chat with friends, and brings groups and local events together.</p>
+<div class="flex flex-wrap gap-2 mb-4">
+  <a class="btn btn-primary" href="{{ signup_url|default:'#' }}">Create account ↗</a>
+  <a class="btn" href="{{ login_url|default:'#' }}">Sign in</a>
+</div>
+<div class="card-grid">
+  <div class="card card-blue"><div class="card-icon">🤝</div><h3>Meet neighbors</h3><p>Matches ranked by shared interests.</p></div>
+  <div class="card card-green"><div class="card-icon">💬</div><h3>Chat</h3><p>Talk with friends any time.</p></div>
+  <div class="card card-orange"><div class="card-icon">📅</div><h3>Join events</h3><p>Groups and events near you.</p></div>
+</div>
+{% endblock %}

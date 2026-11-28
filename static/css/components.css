@@ -21,6 +21,7 @@
   transition: all var(--ease);
 }
 .card.clickable {
+  text-decoration: none;
   cursor: pointer;
 }
 .card.clickable:hover {
