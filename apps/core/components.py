@@ -46,3 +46,8 @@ SESSION_USER_KEY = 'user_id'          # session key holding the logged-in user i
 SESSION_FINGERPRINT_KEY = 'pw_fp'     # changes when the password changes (logs out other devices)
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 30
+
+# --- Signup verification ----------------------------------------------------
+SESSION_SIGNUP_KEY = 'signup_pending'  # session key holding the not-yet-verified signup
+OTP_LENGTH = 6
+OTP_MAX_ATTEMPTS = 5                   # wrong codes allowed before the signup is cancelled

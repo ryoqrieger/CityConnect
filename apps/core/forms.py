@@ -17,7 +17,7 @@ class StyledFormMixin:
             css = next((c for w, c in self.CSS.items() if isinstance(field.widget, w)), 'form-input')
             tokens = field.widget.attrs.get('class', '').split()
             tokens += [c for c in css.split() if c not in tokens]
-            if self.is_bound and name in self.errors:
+            if self._errors and name in self._errors:  # never trigger validation here
                 if 'is-invalid' not in tokens:
                     tokens.append('is-invalid')
                 field.widget.attrs['aria-invalid'] = 'true'

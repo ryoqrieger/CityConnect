@@ -106,6 +106,20 @@ SESSION_COOKIE_HTTPONLY = True
 LOGIN_MAX_ATTEMPTS = config('LOGIN_MAX_ATTEMPTS', cast=int)
 LOGIN_WINDOW_SECONDS = config('LOGIN_WINDOW_SECONDS', cast=int)
 
+# Email (verification codes, welcome and password-reset emails).
+# Locally use the console backend: emails are printed in the terminal instead of sent.
+EMAIL_BACKEND = config('EMAIL_BACKEND')
+EMAIL_HOST = config('EMAIL_HOST')
+EMAIL_PORT = config('EMAIL_PORT', cast=int)
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', cast=bool)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL')
+
+# Signup verification code
+OTP_EXPIRY_MINUTES = config('OTP_EXPIRY_MINUTES', cast=int)
+OTP_RESEND_COOLDOWN_MINUTES = config('OTP_RESEND_COOLDOWN_MINUTES', cast=int)
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',

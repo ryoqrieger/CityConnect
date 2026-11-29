@@ -47,3 +47,52 @@ def get_dashboard_data(user_id):
             WHERE u.userid = %s
         """, (user_id,))
         return cur.fetchone()
+
+
+# --- Signup -----------------------------------------------------------------
+def get_cities():
+    with db_cursor() as cur:
+        cur.execute('SELECT city_code, city_name FROM city ORDER BY city_name')
+        return cur.fetchall()
+
+
+def get_neighborhoods(city_code):
+    with db_cursor() as cur:
+        cur.execute("""SELECT postal_code, area_name FROM neighborhood
+                       WHERE city_code = %s ORDER BY area_name""", (city_code,))
+        return cur.fetchall()
+
+
+def get_interests():
+    with db_cursor() as cur:
+        cur.execute('SELECT interest_id, interest_name FROM interest ORDER BY interest_name')
+        return cur.fetchall()
+
+
+def username_exists(username):
+    with db_cursor() as cur:
+        cur.execute('SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s)', (username,))
+        return cur.fetchone() is not None
+
+
+def email_exists(email):
+    with db_cursor() as cur:
+        cur.execute('SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s)', (email,))
+        return cur.fetchone() is not None
+
+
+def create_user(username, email, gender, password_hash, city_code, postal_code, interest_ids):
+    """
+    Insert the user and their interests in ONE transaction.
+    Raises psycopg2.errors.UniqueViolation if the username/email was taken meanwhile.
+    """
+    with db_cursor(commit=True) as cur:
+        cur.execute("""
+            INSERT INTO users (username, email, gender, password, city_code, postal_code)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING userid, username, LEFT(md5(password), 12) AS pw_fp
+        """, (username, email, gender, password_hash, city_code, postal_code))
+        user = cur.fetchone()
+        cur.executemany('INSERT INTO user_interest (userid, interest_id) VALUES (%s, %s)',
+                        [(user['userid'], i) for i in interest_ids])
+        return user

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Verify Email{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="card card-white">
+    <h1>Check your email</h1>
+    <p class="text-muted">We sent a 6-digit code to <strong>{{ email }}</strong>. It is valid for {{ expiry_minutes }} minutes.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form_errors.html' %}
+      {% include 'includes/form_field.html' with field=form.code %}
+      <button type="submit" class="btn btn-primary btn-block">Verify and create account ↗</button>
+    </form>
+    <form method="post" action="{% url 'accounts:resend_signup_code' %}" class="auth-resend">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm"{% if resend_wait %} disabled{% endif %}>Send a new code</button>
+      {% if resend_wait %}<span class="form-hint">You can ask for a new code in about {{ resend_wait }} seconds.</span>{% endif %}
+    </form>
+    <p class="auth-links"><a href="{% url 'accounts:signup' %}">Wrong email? Start again</a></p>
+  </div>
+</div>
+{% endblock %}

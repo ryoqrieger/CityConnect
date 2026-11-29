@@ -331,3 +331,42 @@ a.page-link:hover {
   .tunnel-grid { animation: none; }
   .nav-item, .btn, .card { transition: none; }
 }
+
+/* ---------- Interest chips (checkbox look-alike buttons) ---------- */
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chip {
+  position: relative;
+  cursor: pointer;
+}
+.chip input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.chip span {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-thick);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  font-weight: 600;
+  transition: all var(--ease);
+}
+.chip:hover span {
+  box-shadow: var(--shadow-sm);
+}
+.chip input:checked + span {
+  background: var(--c-green);
+  color: var(--on-green);
+  box-shadow: var(--shadow-sm);
+}
+.chip input:focus-visible + span {
+  outline: 3px solid var(--c-blue);
+  outline-offset: 2px;
+}
