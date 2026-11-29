@@ -107,3 +107,46 @@ class OtpForm(StyledFormMixin, forms.Form):
         if not code.isdigit():
             raise ValidationError('The code has only digits.')
         return code
+
+
+class ForgotPasswordForm(StyledFormMixin, forms.Form):
+    email = forms.EmailField(
+        label='Email', max_length=100,
+        widget=forms.EmailInput(attrs={'autocomplete': 'email', 'autofocus': True}),
+        error_messages={'required': 'Please enter your email address.'})
+
+
+class NewPasswordForm(StyledFormMixin, forms.Form):
+    """New password + confirmation, with the same rules as signup."""
+    password = forms.CharField(
+        label='New password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+        help_text='At least 8 characters, not only numbers.')
+    password2 = forms.CharField(
+        label='Confirm new password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
+
+    def __init__(self, *args, username='', **kwargs):
+        self.username = username
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        validate_password(password)
+        if self.username and password.lower() == self.username.lower():
+            raise ValidationError('Your password cannot be the same as your username.')
+        return password
+
+    def clean(self):
+        data = super().clean()
+        if data.get('password') and data.get('password2') and data['password'] != data['password2']:
+            self.add_error('password2', 'The two passwords do not match.')
+        return data
+
+
+class ChangePasswordForm(NewPasswordForm):
+    current_password = forms.CharField(
+        label='Current password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'current-password', 'autofocus': True}),
+        error_messages={'required': 'Please enter your current password.'})
+    field_order = ['current_password', 'password', 'password2']

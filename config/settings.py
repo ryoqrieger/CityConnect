@@ -120,6 +120,9 @@ DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL')
 OTP_EXPIRY_MINUTES = config('OTP_EXPIRY_MINUTES', cast=int)
 OTP_RESEND_COOLDOWN_MINUTES = config('OTP_RESEND_COOLDOWN_MINUTES', cast=int)
 
+# Password-reset links stop working after this many minutes (Django wants seconds)
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT_MINUTES', cast=int) * 60
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',

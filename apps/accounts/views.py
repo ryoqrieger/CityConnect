@@ -2,15 +2,18 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.hashers import make_password
+from django.contrib.auth.hashers import check_password, make_password
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from psycopg2 import errors as pg_errors
 
-from apps.accounts import auth, otp, repository
-from apps.accounts.forms import LoginForm, OtpForm, SignupForm
+from apps.accounts import auth, otp, repository, tokens
+from apps.accounts.forms import (ChangePasswordForm, ForgotPasswordForm, LoginForm, NewPasswordForm,
+                                 OtpForm, SignupForm)
 from apps.core.decorators import login_required_custom, rate_limited
+from apps.core.components import SESSION_FINGERPRINT_KEY
 from apps.core.ratelimit import RateLimiter, get_client_ip
 from apps.core.services import services
 
@@ -212,3 +215,94 @@ def neighborhoods_json(request):
         return JsonResponse({'neighborhoods': []}, status=500)
     return JsonResponse({'neighborhoods': [
         {'postal_code': r['postal_code'], 'area_name': r['area_name']} for r in rows]})
+
+
+# --- Forgotten password -------------------------------------------------------
+RESET_SENT = 'If that email is registered, we have sent a link to reset the password.'
+
+
+@rate_limited(scope='password_reset', field='email')
+@require_http_methods(['GET', 'POST'])
+def forgot_password(request):
+    if request.current_user:
+        return redirect('accounts:change_password')
+    form = ForgotPasswordForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        limiter = request.rate_limiter
+        if limiter.is_locked():
+            form.add_error(None, limiter.lock_message())
+        else:
+            limiter.register_failure()  # every request counts, whether or not the email exists
+            try:
+                user = repository.get_user_by_email(form.cleaned_data['email'])
+                if user:
+                    link = request.build_absolute_uri(
+                        reverse('accounts:reset_password', args=[tokens.make_token(user)]))
+                    services.email.send_password_reset(
+                        form.cleaned_data['email'], user['username'], link,
+                        settings.PASSWORD_RESET_TIMEOUT // 60)
+            except Exception:
+                logger.exception('Password reset email failed')
+            # the same answer for every address, so nobody can discover who is registered
+            messages.success(request, RESET_SENT)
+            return redirect('accounts:login')
+    return render(request, 'accounts/forgot_password.html', {'form': form})
+
+
+@require_http_methods(['GET', 'POST'])
+def reset_password(request, token):
+    try:
+        user = tokens.read_token(token)
+    except Exception:
+        logger.exception('Could not check the reset link')
+        messages.error(request, 'Something went wrong. Please try again in a moment.')
+        return redirect('accounts:forgot_password')
+    if user is None:
+        return render(request, 'accounts/reset_password.html', {'invalid': True}, status=400)
+
+    form = NewPasswordForm(request.POST if request.method == 'POST' else None, username=user['username'])
+    if request.method == 'POST' and form.is_valid():
+        try:
+            repository.update_password(user['userid'], make_password(form.cleaned_data['password']))
+        except Exception:
+            logger.exception('Could not save the new password')
+            form.add_error(None, 'Something went wrong. Please try again in a moment.')
+        else:
+            auth.log_out(request)  # also signs out every other device (the fingerprint changed)
+            messages.success(request, 'Your password was changed. Please sign in.')
+            return redirect('accounts:login')
+    return render(request, 'accounts/reset_password.html', {'form': form, 'invalid': False})
+
+
+# --- Change password (signed in) ----------------------------------------------
+@login_required_custom
+@require_http_methods(['GET', 'POST'])
+def change_password(request):
+    user = request.current_user
+    form = ChangePasswordForm(request.POST if request.method == 'POST' else None, username=user['username'])
+    if request.method == 'POST':
+        limiter = RateLimiter('password_change', user['username'], get_client_ip(request),
+                              settings.LOGIN_MAX_ATTEMPTS, settings.LOGIN_WINDOW_SECONDS)
+        if limiter.is_locked():
+            form.add_error(None, limiter.lock_message())
+        elif form.is_valid():
+            try:
+                current_hash = repository.get_password_hash(user['userid'])
+                if not check_password(form.cleaned_data['current_password'], current_hash):
+                    limiter.register_failure()
+                    form.add_error('current_password', 'Your current password is not correct.')
+                elif form.cleaned_data['password'] == form.cleaned_data['current_password']:
+                    form.add_error('password', 'Choose a password different from your current one.')
+                else:
+                    new_fp = repository.update_password(
+                        user['userid'], make_password(form.cleaned_data['password']))
+                    limiter.reset()
+                    # this device stays signed in; every other device is signed out
+                    request.session[SESSION_FINGERPRINT_KEY] = new_fp
+                    request.session.cycle_key()
+                    messages.success(request, 'Your password was changed. Other devices were signed out.')
+                    return redirect('accounts:dashboard')
+            except Exception:
+                logger.exception('Could not change the password')
+                form.add_error(None, 'Something went wrong. Please try again in a moment.')
+    return render(request, 'accounts/change_password.html', {'form': form})

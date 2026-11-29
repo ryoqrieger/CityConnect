@@ -96,3 +96,34 @@ def create_user(username, email, gender, password_hash, city_code, postal_code, 
         cur.executemany('INSERT INTO user_interest (userid, interest_id) VALUES (%s, %s)',
                         [(user['userid'], i) for i in interest_ids])
         return user
+
+
+# --- Passwords ----------------------------------------------------------------
+def get_user_by_email(email):
+    with db_cursor() as cur:
+        cur.execute("""SELECT userid, username, email, LEFT(md5(password), 12) AS pw_fp
+                       FROM users WHERE LOWER(email) = LOWER(%s)""", (email,))
+        return cur.fetchone()
+
+
+def get_user_for_reset(user_id):
+    with db_cursor() as cur:
+        cur.execute("""SELECT userid, username, LEFT(md5(password), 12) AS pw_fp
+                       FROM users WHERE userid = %s""", (user_id,))
+        return cur.fetchone()
+
+
+def get_password_hash(user_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT password FROM users WHERE userid = %s', (user_id,))
+        row = cur.fetchone()
+        return row['password'] if row else None
+
+
+def update_password(user_id, password_hash):
+    """Save the new hash; returns the new session fingerprint."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("""UPDATE users SET password = %s WHERE userid = %s
+                       RETURNING LEFT(md5(password), 12) AS pw_fp""", (password_hash, user_id))
+        row = cur.fetchone()
+        return row['pw_fp'] if row else None
