@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ p.username }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+
+{% block content %}
+<div class="card card-white profile-header">
+  {% include 'includes/avatar.html' with user_id=p.userid username=p.username has_avatar=p.has_avatar size='lg' %}
+  <div class="profile-info">
+    <h1>{{ p.username }}{% if is_me %} <span class="badge badge-primary">You</span>{% endif %}
+      {% if p.is_restricted and current_user.is_admin %}<span class="badge badge-danger">Restricted</span>{% endif %}</h1>
+    {% if p.city_name %}<p class="profile-meta">📍 {{ p.area_name }}, {{ p.city_name }}</p>{% endif %}
+    <p class="profile-meta">
+      {% if p.rating_count %}<span class="stars">★</span> {{ p.avg_rating }} ({{ p.rating_count }} rating{{ p.rating_count|pluralize }}){% else %}No ratings yet{% endif %}
+      · {{ p.friend_count }} friend{{ p.friend_count|pluralize }}
+      · Member since {{ p.created_at|date:"F Y" }}
+    </p>
+    {% if is_me %}
+      <a class="btn btn-primary btn-sm" href="{% url 'accounts:edit_profile' %}">Edit profile ↗</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card-grid">
+  <div class="card card-white">
+    <h3>About</h3>
+    {% if p.bio %}<p class="profile-bio">{{ p.bio }}</p>{% else %}<p class="text-muted">No bio yet.</p>{% endif %}
+  </div>
+  <div class="card card-white">
+    <h3>Interests</h3>
+    {% if interests %}
+      <div class="flex flex-wrap gap-1">{% for name in interests %}<span class="badge{% if name in shared %} badge-success{% endif %}">{{ name }}</span>{% endfor %}</div>
+    {% else %}<p class="text-muted">No interests yet.</p>{% endif %}
+    {% if not is_me %}
+      <p class="form-hint">{% if shared %}You share {{ shared|length }} interest{{ shared|length|pluralize }} (highlighted).{% else %}You share no interests yet.{% endif %}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

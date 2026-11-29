@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Edit Profile{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>Edit profile</h1></div>
+<div class="auth-container profile-edit">
+  <div class="card card-white">
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form_errors.html' %}
+      <div class="form-group">
+        <label class="form-label" for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>
+        <div class="flex items-center gap-2 mb-2">
+          {% include 'includes/avatar.html' with user_id=current_user.userid username=current_user.username has_avatar=has_avatar size='lg' %}
+          {{ form.photo }}
+        </div>
+        <p class="form-hint">{{ form.photo.help_text }}</p>
+        {% for error in form.photo.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      </div>
+      {% include 'includes/form_field.html' with field=form.bio %}
+      {% include 'includes/form_field.html' with field=form.gender %}
+      {% include 'includes/form_field.html' with field=form.city %}
+      {% include 'includes/form_field.html' with field=form.neighborhood %}
+
+      <div class="form-group">
+        <span class="form-label" id="interests-label">Interests</span>
+        <div class="chip-group" role="group" aria-labelledby="interests-label">
+          {% for option in form.interests %}
+            <label class="chip">
+              <input type="checkbox" name="{{ option.data.name }}" value="{{ option.data.value }}"{% if option.data.selected %} checked{% endif %}>
+              <span>{{ option.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <p class="form-hint">{{ form.interests.help_text }}</p>
+        {% for error in form.interests.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Save changes ↗</button>
+        <a class="btn" href="{% url 'accounts:profile' %}">Cancel</a>
+      </div>
+    </form>
+    {% if has_avatar %}
+      <form method="post" action="{% url 'accounts:remove_avatar' %}" class="profile-remove-photo" data-confirm="Remove your profile photo?">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger btn-sm">Remove photo</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/neighborhood_filter.js' %}" defer></script>{% endblock %}

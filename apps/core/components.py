@@ -40,6 +40,11 @@ CHAT_POLL_SECONDS = 4
 AVATAR_MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # reject uploads bigger than 2 MB
 AVATAR_SIZE_PX = 256                        # stored image is resized to 256x256
 AVATAR_ALLOWED_TYPES = frozenset({'JPEG', 'PNG', 'WEBP'})
+AVATAR_MAX_PIXELS = 16_000_000              # reject images with more pixels (decompression bombs)
+AVATAR_JPEG_QUALITY = 85
+
+# --- Profiles ---------------------------------------------------------------
+BIO_MAX_LENGTH = 500
 
 # --- Login sessions ---------------------------------------------------------
 SESSION_USER_KEY = 'user_id'          # session key holding the logged-in user id

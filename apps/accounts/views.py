@@ -3,15 +3,15 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.hashers import check_password, make_password
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseNotModified, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from psycopg2 import errors as pg_errors
 
 from apps.accounts import auth, otp, repository, tokens
-from apps.accounts.forms import (ChangePasswordForm, ForgotPasswordForm, LoginForm, NewPasswordForm,
-                                 OtpForm, SignupForm)
+from apps.accounts.forms import (ChangePasswordForm, EditProfileForm, ForgotPasswordForm,
+                                 LoginForm, NewPasswordForm, OtpForm, SignupForm)
 from apps.core.decorators import login_required_custom, rate_limited
 from apps.core.components import SESSION_FINGERPRINT_KEY
 from apps.core.ratelimit import RateLimiter, get_client_ip
@@ -306,3 +306,99 @@ def change_password(request):
                 logger.exception('Could not change the password')
                 form.add_error(None, 'Something went wrong. Please try again in a moment.')
     return render(request, 'accounts/change_password.html', {'form': form})
+
+
+# --- Profiles -----------------------------------------------------------------
+@login_required_custom
+@require_safe
+def profile(request, user_id=None):
+    me = request.current_user
+    user_id = user_id or me['userid']
+    try:
+        data = repository.get_profile(user_id)
+        if data is None:
+            raise Http404('No such user')
+        interests = repository.get_interest_names(user_id)
+        is_me = user_id == me['userid']
+        shared = [] if is_me else repository.get_shared_interest_names(me['userid'], user_id)
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Could not load the profile')
+        messages.error(request, 'Could not load that profile. Please try again.')
+        return redirect('accounts:dashboard')
+    return render(request, 'accounts/profile.html', {
+        'p': data, 'interests': interests, 'shared': shared, 'is_me': is_me,
+    })
+
+
+@login_required_custom
+@require_http_methods(['GET', 'POST'])
+def edit_profile(request):
+    me = request.current_user
+    try:
+        current = repository.get_profile_for_edit(me['userid'])
+        initial = {
+            'bio': current['bio'], 'gender': current['gender'] or '',
+            'city': str(current['city_code'] or ''), 'neighborhood': str(current['postal_code'] or ''),
+            'interests': [str(i) for i in current['interest_ids']],
+        }
+        form = EditProfileForm(request.POST if request.method == 'POST' else None,
+                               request.FILES if request.method == 'POST' else None, initial=initial)
+        valid = request.method == 'POST' and form.is_valid()
+    except Exception:
+        logger.exception('Could not open the edit-profile page')
+        messages.error(request, 'Something went wrong. Please try again in a moment.')
+        return redirect('accounts:dashboard')
+
+    if valid:
+        data = form.cleaned_data
+        try:
+            repository.update_profile(
+                me['userid'], data['bio'], data['gender'], int(data['city']), int(data['neighborhood']),
+                [int(i) for i in data['interests']], getattr(form, 'processed_photo', None))
+        except Exception:
+            logger.exception('Could not save the profile')
+            form.add_error(None, 'Something went wrong while saving. Please try again.')
+        else:
+            messages.success(request, 'Your profile was updated.')
+            return redirect('accounts:profile')
+    return render(request, 'accounts/edit_profile.html', {'form': form, 'has_avatar': current['has_avatar']})
+
+
+@login_required_custom
+@require_POST
+def remove_avatar(request):
+    try:
+        repository.remove_avatar(request.current_user['userid'])
+        messages.success(request, 'Your photo was removed.')
+    except Exception:
+        logger.exception('Could not remove the photo')
+        messages.error(request, 'Could not remove your photo. Please try again.')
+    return redirect('accounts:edit_profile')
+
+
+@login_required_custom
+@require_safe
+def avatar(request, user_id):
+    """Serve a stored photo. The ETag lets the browser re-use it until it changes."""
+    try:
+        meta = repository.get_avatar_etag(user_id)
+        if meta is None:
+            raise Http404('No photo')
+        etag = f'"{meta[0]}"'
+        if request.headers.get('If-None-Match') == etag:
+            response = HttpResponseNotModified()
+        else:
+            data = repository.get_avatar_data(user_id)
+            if data is None:
+                raise Http404('No photo')
+            response = HttpResponse(data, content_type=meta[1])
+        response['ETag'] = etag
+        response['Cache-Control'] = 'private, max-age=0, must-revalidate'
+        return response
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Could not load the photo')
+        return HttpResponse(status=500)

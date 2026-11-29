@@ -127,3 +127,86 @@ def update_password(user_id, password_hash):
                        RETURNING LEFT(md5(password), 12) AS pw_fp""", (password_hash, user_id))
         row = cur.fetchone()
         return row['pw_fp'] if row else None
+
+
+# --- Profiles -----------------------------------------------------------------
+def get_profile(user_id):
+    """Everything shown on a profile page (never the email or password)."""
+    with db_cursor() as cur:
+        cur.execute("""
+            SELECT u.userid, u.username, u.gender, u.bio, u.created_at, u.is_restricted,
+                   (u.avatar_data IS NOT NULL) AS has_avatar,
+                   c.city_name, n.area_name,
+                   (SELECT ROUND(AVG(r.rating), 1) FROM user_rating r WHERE r.ratee_id = u.userid) AS avg_rating,
+                   (SELECT COUNT(*) FROM user_rating r WHERE r.ratee_id = u.userid) AS rating_count,
+                   (SELECT COUNT(*) FROM friendship f WHERE u.userid IN (f.user1_id, f.user2_id)) AS friend_count
+            FROM users u
+            LEFT JOIN city c ON c.city_code = u.city_code
+            LEFT JOIN neighborhood n ON n.postal_code = u.postal_code
+            WHERE u.userid = %s
+        """, (user_id,))
+        return cur.fetchone()
+
+
+def get_interest_names(user_id):
+    with db_cursor() as cur:
+        cur.execute("""SELECT i.interest_name FROM user_interest ui
+                       JOIN interest i ON i.interest_id = ui.interest_id
+                       WHERE ui.userid = %s ORDER BY i.interest_name""", (user_id,))
+        return [r['interest_name'] for r in cur.fetchall()]
+
+
+def get_shared_interest_names(user_id, other_id):
+    with db_cursor() as cur:
+        cur.execute("""SELECT i.interest_name FROM user_interest a
+                       JOIN user_interest b ON b.interest_id = a.interest_id AND b.userid = %s
+                       JOIN interest i ON i.interest_id = a.interest_id
+                       WHERE a.userid = %s ORDER BY i.interest_name""", (other_id, user_id))
+        return [r['interest_name'] for r in cur.fetchall()]
+
+
+def get_profile_for_edit(user_id):
+    with db_cursor() as cur:
+        cur.execute("""SELECT bio, gender, city_code, postal_code, (avatar_data IS NOT NULL) AS has_avatar
+                       FROM users WHERE userid = %s""", (user_id,))
+        row = cur.fetchone()
+        cur.execute('SELECT interest_id FROM user_interest WHERE userid = %s', (user_id,))
+        row['interest_ids'] = [r['interest_id'] for r in cur.fetchall()]
+        return row
+
+
+def update_profile(user_id, bio, gender, city_code, postal_code, interest_ids, avatar=None):
+    """
+    Save the profile and replace the interest list in ONE transaction.
+    `avatar` is (bytes, mime) to replace the photo, or None to keep the current one.
+    """
+    with db_cursor(commit=True) as cur:
+        cur.execute("""UPDATE users SET bio = %s, gender = %s, city_code = %s, postal_code = %s
+                       WHERE userid = %s""", (bio, gender, city_code, postal_code, user_id))
+        if avatar is not None:
+            cur.execute('UPDATE users SET avatar_data = %s, avatar_mime = %s WHERE userid = %s',
+                        (avatar[0], avatar[1], user_id))
+        cur.execute('DELETE FROM user_interest WHERE userid = %s', (user_id,))
+        cur.executemany('INSERT INTO user_interest (userid, interest_id) VALUES (%s, %s)',
+                        [(user_id, i) for i in interest_ids])
+
+
+def remove_avatar(user_id):
+    with db_cursor(commit=True) as cur:
+        cur.execute('UPDATE users SET avatar_data = NULL, avatar_mime = NULL WHERE userid = %s', (user_id,))
+
+
+def get_avatar_etag(user_id):
+    """(etag, mime) of the stored photo, or None when there is none."""
+    with db_cursor() as cur:
+        cur.execute("""SELECT md5(avatar_data) AS etag, avatar_mime FROM users
+                       WHERE userid = %s AND avatar_data IS NOT NULL""", (user_id,))
+        row = cur.fetchone()
+        return (row['etag'], row['avatar_mime']) if row else None
+
+
+def get_avatar_data(user_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT avatar_data FROM users WHERE userid = %s', (user_id,))
+        row = cur.fetchone()
+        return bytes(row['avatar_data']) if row and row['avatar_data'] else None

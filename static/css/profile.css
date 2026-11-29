@@ -1,0 +1,32 @@
+/* ============================================================
+   PROFILE - header card, bio and edit page
+   ============================================================ */
+.profile-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.profile-info {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.profile-info h1 {
+  margin-bottom: var(--space-2);
+}
+.profile-meta {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+.profile-bio {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.profile-edit {
+  max-width: 640px;
+}
+.profile-remove-photo {
+  margin-top: var(--space-4);
+}
