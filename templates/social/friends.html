@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Friends{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>My friends</h1>
+  <a class="btn btn-sm btn-primary" href="{% url 'accounts:similar_interests' %}">Find people ↗</a>
+</div>
+
+<div class="card card-white">
+  {% if rows %}
+    <p class="text-muted mb-0">{{ pager.total }} friend{{ pager.total|pluralize }}</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Friend</th><th>Area</th><th>Friends since</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <a class="table-user" href="{% url 'accounts:user_profile' row.userid %}">
+                {% include 'includes/avatar.html' with user_id=row.userid username=row.username has_avatar=row.has_avatar size='sm' %}
+                <strong>{{ row.username }}</strong>
+              </a>
+            </td>
+            <td>{{ row.area_name }}, {{ row.city_name }}</td>
+            <td>{{ row.created_at|date:"M j, Y" }}</td>
+            <td>
+              <div class="table-actions">
+                <a class="btn btn-sm" href="{% url 'accounts:user_profile' row.userid %}">Profile</a>
+                <form method="post" action="{% url 'social:unfriend' row.userid %}" data-confirm="Remove {{ row.username }} from your friends?">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ next_url }}">
+                  <button type="submit" class="btn btn-sm btn-danger">Unfriend</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include 'includes/pagination.html' with pager=pager %}
+  {% else %}
+    <div class="empty-state">
+      <p>You have no friends yet.</p>
+      <a class="btn btn-sm btn-primary" href="{% url 'accounts:similar_interests' %}">Find people with shared interests</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

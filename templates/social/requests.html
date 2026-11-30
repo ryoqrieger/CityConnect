@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Friend Requests{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Friend requests</h1>
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Received or sent">
+    <a class="btn btn-sm{% if direction == 'received' %} btn-primary{% endif %}" href="{% url 'social:manage_requests' %}">Received ({{ counts.received }})</a>
+    <a class="btn btn-sm{% if direction == 'sent' %} btn-primary{% endif %}" href="{% url 'social:sent_requests' %}">Sent ({{ counts.sent }})</a>
+  </div>
+</div>
+
+<div class="card card-white">
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Person</th><th>Area</th><th>Shared interests</th><th>{% if direction == 'received' %}Received{% else %}Sent{% endif %}</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <a class="table-user" href="{% url 'accounts:user_profile' row.userid %}">
+                {% include 'includes/avatar.html' with user_id=row.userid username=row.username has_avatar=row.has_avatar size='sm' %}
+                <strong>{{ row.username }}</strong>
+              </a>
+            </td>
+            <td>{{ row.area_name }}, {{ row.city_name }}</td>
+            <td><span class="badge badge-primary">{{ row.shared }}</span></td>
+            <td>{{ row.request_time|date:"M j, Y" }}</td>
+            <td>
+              <div class="table-actions">
+                {% if direction == 'received' %}
+                  <form method="post" action="{% url 'social:accept_request' row.request_id %}">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-sm btn-success">Accept</button></form>
+                  <form method="post" action="{% url 'social:decline_request' row.request_id %}">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-sm">Decline</button></form>
+                {% else %}
+                  <form method="post" action="{% url 'social:cancel_request' row.request_id %}" data-confirm="Cancel your request to {{ row.username }}?">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-sm btn-danger">Cancel</button></form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include 'includes/pagination.html' with pager=pager %}
+  {% else %}
+    <div class="empty-state">
+      <p>{% if direction == 'received' %}No friend requests waiting for you.{% else %}You have no pending requests.{% endif %}</p>
+      <a class="btn btn-sm" href="{% url 'accounts:similar_interests' %}">Find people</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

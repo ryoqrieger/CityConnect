@@ -17,6 +17,32 @@
     </p>
     {% if is_me %}
       <a class="btn btn-primary btn-sm" href="{% url 'accounts:edit_profile' %}">Edit profile ↗</a>
+    {% elif not p.is_restricted %}
+      <div class="flex flex-wrap items-center gap-2">
+        {% if relation == 'none' %}
+          <form method="post" action="{% url 'social:send_request' p.userid %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="btn btn-primary btn-sm">Add friend ↗</button></form>
+        {% elif relation == 'friends' %}
+          <span class="badge badge-success">✓ Friends</span>
+          <form method="post" action="{% url 'social:unfriend' p.userid %}" data-confirm="Remove {{ p.username }} from your friends?">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="btn btn-danger btn-sm">Unfriend</button></form>
+        {% elif relation == 'sent' %}
+          <span class="badge badge-warning">⏳ Request sent</span>
+          <form method="post" action="{% url 'social:cancel_request' request_id %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="btn btn-sm">Cancel request</button></form>
+        {% elif relation == 'received' %}
+          <span class="badge badge-primary">Wants to be your friend</span>
+          <form method="post" action="{% url 'social:accept_request' request_id %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="btn btn-success btn-sm">Accept</button></form>
+          <form method="post" action="{% url 'social:decline_request' request_id %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="btn btn-sm">Decline</button></form>
+        {% endif %}
+      </div>
     {% endif %}
   </div>
 </div>

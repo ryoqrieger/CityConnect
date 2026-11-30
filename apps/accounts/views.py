@@ -12,6 +12,7 @@ from psycopg2 import errors as pg_errors
 from apps.accounts import auth, matching, otp, repository, tokens
 from apps.accounts.forms import (ChangePasswordForm, EditProfileForm, ForgotPasswordForm,
                                  LoginForm, NewPasswordForm, OtpForm, SignupForm)
+from apps.social import repository as social_repository
 from apps.core.decorators import login_required_custom, rate_limited
 from apps.core.components import SESSION_FINGERPRINT_KEY
 from apps.core.utils import parse_page, querystring_without_page
@@ -322,6 +323,7 @@ def profile(request, user_id=None):
         interests = repository.get_interest_names(user_id)
         is_me = user_id == me['userid']
         shared = [] if is_me else repository.get_shared_interest_names(me['userid'], user_id)
+        relation, request_id = ('self', None) if is_me else social_repository.get_relationship(me['userid'], user_id)
     except Http404:
         raise
     except Exception:
@@ -330,6 +332,7 @@ def profile(request, user_id=None):
         return redirect('accounts:dashboard')
     return render(request, 'accounts/profile.html', {
         'p': data, 'interests': interests, 'shared': shared, 'is_me': is_me,
+        'relation': relation, 'request_id': request_id, 'next_url': request.get_full_path(),
     })
 
 
