@@ -1,6 +1,9 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
+
+from . import views
 
 app_name = 'social'
 
-# Routes are added in later sprints.
-urlpatterns = []
+urlpatterns = [
+    path('request/send/<int:user_id>/', views.send_request, name='send_request'),
+]

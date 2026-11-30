@@ -9,11 +9,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from psycopg2 import errors as pg_errors
 
-from apps.accounts import auth, otp, repository, tokens
+from apps.accounts import auth, matching, otp, repository, tokens
 from apps.accounts.forms import (ChangePasswordForm, EditProfileForm, ForgotPasswordForm,
                                  LoginForm, NewPasswordForm, OtpForm, SignupForm)
 from apps.core.decorators import login_required_custom, rate_limited
 from apps.core.components import SESSION_FINGERPRINT_KEY
+from apps.core.utils import parse_page, querystring_without_page
 from apps.core.ratelimit import RateLimiter, get_client_ip
 from apps.core.services import services
 
@@ -402,3 +403,22 @@ def avatar(request, user_id):
     except Exception:
         logger.exception('Could not load the photo')
         return HttpResponse(status=500)
+
+
+# --- Find people ---------------------------------------------------------------
+@login_required_custom
+@require_safe
+def similar_interests(request):
+    try:
+        strategy, location, pager, rows = matching.find_people(
+            request.current_user['userid'], request.GET.get('scope', ''), parse_page(request))
+    except Exception:
+        logger.exception('Could not load matches')
+        messages.error(request, 'Could not load matches. Please try again.')
+        return redirect('accounts:dashboard')
+    return render(request, 'accounts/similar_interests.html', {
+        'strategy': strategy, 'strategies': matching.STRATEGIES.values(), 'location': location,
+        'pager': pager, 'rows': rows,
+        'querystring': f'scope={strategy.scope}',
+        'next_url': request.get_full_path(),
+    })

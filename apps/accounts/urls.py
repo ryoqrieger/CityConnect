@@ -16,6 +16,7 @@ urlpatterns = [
     path('profile/photo/remove/', views.remove_avatar, name='remove_avatar'),
     path('profile/<int:user_id>/', views.profile, name='user_profile'),
     path('avatar/<int:user_id>/', views.avatar, name='avatar'),
+    path('find-people/', views.similar_interests, name='similar_interests'),
     path('forgot-password/', views.forgot_password, name='forgot_password'),
     path('reset-password/<str:token>/', views.reset_password, name='reset_password'),
     path('change-password/', views.change_password, name='change_password'),

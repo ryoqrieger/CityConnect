@@ -210,3 +210,59 @@ def get_avatar_data(user_id):
         cur.execute('SELECT avatar_data FROM users WHERE userid = %s', (user_id,))
         row = cur.fetchone()
         return bytes(row['avatar_data']) if row and row['avatar_data'] else None
+
+
+# --- Finding people -----------------------------------------------------------
+# `condition` is a fixed SQL fragment supplied by a MatchStrategy (never user input);
+# every value still goes through %s parameters.
+_MATCH_BASE = """
+    FROM users u
+    JOIN user_interest ui ON ui.userid = u.userid
+    JOIN user_interest mine ON mine.interest_id = ui.interest_id AND mine.userid = %(me)s
+    JOIN interest i ON i.interest_id = ui.interest_id
+    WHERE u.userid <> %(me)s
+      AND NOT u.is_restricted
+      AND {condition}
+      AND NOT EXISTS (SELECT 1 FROM friendship f
+                      WHERE f.user1_id = LEAST(u.userid, %(me)s) AND f.user2_id = GREATEST(u.userid, %(me)s))
+"""
+
+
+def get_location(user_id):
+    with db_cursor() as cur:
+        cur.execute("""SELECT u.city_code, u.postal_code, c.city_name, n.area_name
+                       FROM users u
+                       LEFT JOIN city c ON c.city_code = u.city_code
+                       LEFT JOIN neighborhood n ON n.postal_code = u.postal_code
+                       WHERE u.userid = %s""", (user_id,))
+        return cur.fetchone()
+
+
+def count_matches(user_id, condition, param):
+    sql = 'SELECT COUNT(DISTINCT u.userid) AS n ' + _MATCH_BASE.format(condition=condition.replace('%s', '%(loc)s'))
+    with db_cursor() as cur:
+        cur.execute(sql, {'me': user_id, 'loc': param})
+        return cur.fetchone()['n']
+
+
+def find_matches(user_id, condition, param, limit, offset):
+    """People who share at least one interest, most shared first, then by name."""
+    sql = """
+        SELECT u.userid, u.username, (u.avatar_data IS NOT NULL) AS has_avatar,
+               COUNT(*) AS shared,
+               ARRAY_AGG(i.interest_name ORDER BY i.interest_name) AS shared_names,
+               (SELECT c.city_name FROM city c WHERE c.city_code = u.city_code) AS city_name,
+               (SELECT n.area_name FROM neighborhood n WHERE n.postal_code = u.postal_code) AS area_name,
+               (SELECT CASE WHEN r.sender_id = %(me)s THEN 'sent' ELSE 'received' END
+                  FROM friendrequest r
+                 WHERE r.status = 'pending'
+                   AND LEAST(r.sender_id, r.receiver_id) = LEAST(u.userid, %(me)s)
+                   AND GREATEST(r.sender_id, r.receiver_id) = GREATEST(u.userid, %(me)s)) AS request_state
+    """ + _MATCH_BASE.format(condition=condition.replace('%s', '%(loc)s')) + """
+        GROUP BY u.userid
+        ORDER BY shared DESC, LOWER(u.username), u.userid
+        LIMIT %(limit)s OFFSET %(offset)s
+    """
+    with db_cursor() as cur:
+        cur.execute(sql, {'me': user_id, 'loc': param, 'limit': limit, 'offset': offset})
+        return cur.fetchall()

@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Find People{% endblock %}
+
+{% block content %}
+{% url 'social:manage_requests' as requests_url %}
+<div class="page-header">
+  <h1>Find people</h1>
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Where to look">
+    {% for s in strategies %}
+      <a class="btn btn-sm{% if s.scope == strategy.scope %} btn-primary{% endif %}" href="?scope={{ s.scope }}"{% if s.scope == strategy.scope %} aria-current="true"{% endif %}>{{ s.label }}</a>
+    {% endfor %}
+  </div>
+</div>
+<p class="lead">
+  {% if strategy.scope == 'neighborhood' %}Neighbors in {{ location.area_name }}{% else %}People in {{ location.city_name }}{% endif %}
+  who share your interests, most in common first.
+</p>
+
+<div class="card card-white">
+  {% if rows %}
+    <p class="text-muted mb-0">{{ pager.total }} match{{ pager.total|pluralize:"es" }}</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Person</th><th>Area</th><th>Shared interests</th><th>Match</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <a class="table-user" href="{% url 'accounts:user_profile' row.userid %}">
+                {% include 'includes/avatar.html' with user_id=row.userid username=row.username has_avatar=row.has_avatar size='sm' %}
+                <strong>{{ row.username }}</strong>
+              </a>
+            </td>
+            <td>{{ row.area_name }}{% if strategy.scope == 'city' %}, {{ row.city_name }}{% endif %}</td>
+            <td>{{ row.shared_names|join:", " }}</td>
+            <td><span class="badge badge-primary">{{ row.shared }}</span></td>
+            <td>
+              {% if row.request_state == 'sent' %}
+                <span class="badge badge-warning">⏳ Request sent</span>
+              {% elif row.request_state == 'received' %}
+                <a class="btn btn-sm btn-success" href="{{ requests_url|default:'#' }}">Respond ↗</a>
+              {% else %}
+                <form method="post" action="{% url 'social:send_request' row.userid %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ next_url }}">
+                  <button type="submit" class="btn btn-sm btn-primary">Add friend ↗</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+  {% else %}
+    <div class="empty-state">
+      <p>No new people found {% if strategy.scope == 'neighborhood' %}in your neighborhood{% else %}in your city{% endif %} with shared interests.</p>
+      {% if strategy.scope == 'neighborhood' %}<a class="btn btn-sm" href="?scope=city">Try the whole city</a>{% endif %}
+      <a class="btn btn-sm" href="{% url 'accounts:edit_profile' %}">Add more interests</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
