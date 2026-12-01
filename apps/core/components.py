@@ -27,6 +27,8 @@ FRIENDS_PER_PAGE = 10
 REQUESTS_PER_PAGE = 10
 MESSAGES_PER_PAGE = 50
 ADMIN_PER_PAGE = 10
+GROUPS_PER_PAGE = 9
+POSTS_PER_PAGE = 10
 PAGE_WINDOW = 2  # page links shown on each side of the current page
 
 # --- Ratings ----------------------------------------------------------------
@@ -59,3 +61,12 @@ USERNAME_MAX_LENGTH = 30
 SESSION_SIGNUP_KEY = 'signup_pending'  # session key holding the not-yet-verified signup
 OTP_LENGTH = 6
 OTP_MAX_ATTEMPTS = 5                   # wrong codes allowed before the signup is cancelled
+
+# --- Groups -----------------------------------------------------------------
+GROUP_NAME_MAX = 100
+GROUP_DESC_MAX = 500
+POST_MAX_LENGTH = 1000
+COMMENT_MAX_LENGTH = 500
+GROUP_MEMBERS_SHOWN = 12
+GROUP_WRITE_RATE_MAX = 10    # posts + comments allowed ...
+GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds

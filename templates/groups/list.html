@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Groups{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Groups</h1>
+  <a class="btn btn-sm btn-primary" href="{% url 'groups:create' %}">Create a group ↗</a>
+</div>
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Which groups">
+    <a class="btn btn-sm{% if tab == 'discover' %} btn-primary{% endif %}" href="?tab=discover{% if interest_id %}&amp;interest={{ interest_id }}{% endif %}">Discover</a>
+    <a class="btn btn-sm{% if tab == 'mine' %} btn-primary{% endif %}" href="?tab=mine{% if interest_id %}&amp;interest={{ interest_id }}{% endif %}">My groups</a>
+  </div>
+  <form method="get" class="flex items-center gap-1">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <label class="sr-only" for="interest-filter">Filter by interest</label>
+    <select id="interest-filter" name="interest" class="form-select">
+      <option value="">All interests</option>
+      {% for i in interests %}<option value="{{ i.interest_id }}"{% if i.interest_id == interest_id %} selected{% endif %}>{{ i.interest_name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm">Filter</button>
+  </form>
+</div>
+
+{% if rows %}
+  <div class="card-grid">
+    {% for g in rows %}
+      <div class="card card-white">
+        <h3>{{ g.group_name }}
+          {% if g.is_private %}<span class="badge badge-purple">Private</span>{% endif %}</h3>
+        <p class="group-desc">{{ g.description|truncatechars:140 }}</p>
+        <div class="flex flex-wrap gap-1 mb-2">
+          {% for name in g.interests %}<span class="badge">{{ name }}</span>{% endfor %}
+        </div>
+        <p class="text-muted">👥 {{ g.member_count }} member{{ g.member_count|pluralize }}</p>
+        <div class="flex flex-wrap items-center gap-2 group-actions">
+          <a class="btn btn-sm btn-primary" href="{% url 'groups:detail' g.group_id %}">View ↗</a>
+          {% if g.my_role == 'admin' %}<span class="badge badge-primary">Admin</span>
+          {% elif g.my_role %}<span class="badge badge-success">✓ Member</span>
+          {% else %}
+            <form method="post" action="{% url 'groups:join' g.group_id %}">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn btn-sm btn-success">Join</button></form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+{% else %}
+  <div class="card card-white"><div class="empty-state">
+    <p>{% if tab == 'mine' %}You have not joined any groups yet.{% else %}No groups match.{% endif %}</p>
+    <a class="btn btn-sm" href="{% url 'groups:create' %}">Create a group</a>
+  </div></div>
+{% endif %}
+{% endblock %}

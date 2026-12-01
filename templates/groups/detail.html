@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ group.group_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/groups.css' %}">{% endblock %}
+
+{% block content %}
+<div class="card card-white group-header">
+  <div class="group-header-top">
+    <h1>{{ group.group_name }}
+      {% if group.is_private %}<span class="badge badge-purple">Private</span>{% endif %}
+      {% if is_admin %}<span class="badge badge-primary">Admin</span>{% endif %}</h1>
+    <div class="flex flex-wrap items-center gap-1">
+      {% if is_member %}
+        <form method="post" action="{% url 'groups:leave' group.group_id %}" data-confirm="Leave {{ group.group_name }}?">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-sm">Leave group</button></form>
+      {% else %}
+        <form method="post" action="{% url 'groups:join' group.group_id %}">{% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-success">Join group ↗</button></form>
+      {% endif %}
+      <a class="btn btn-sm" href="{% url 'groups:list' %}">All groups</a>
+    </div>
+  </div>
+  {% if group.description %}<p class="group-desc">{{ group.description }}</p>{% endif %}
+  <div class="flex flex-wrap gap-1 mb-2">{% for name in group.interests %}<span class="badge">{{ name }}</span>{% endfor %}</div>
+  <p class="profile-meta">👥 {{ group.member_count }} member{{ group.member_count|pluralize }}
+    {% if group.creator %}· created by {{ group.creator }}{% endif %} · {{ group.created_at|date:"M j, Y" }}</p>
+</div>
+
+{% if not is_member %}
+  <div class="card card-yellow"><h3>Join to see the conversation</h3>
+    <p class="mb-0">Posts and members are visible to group members only.</p></div>
+{% else %}
+<div class="group-layout">
+  <div class="group-main">
+    <div class="card card-white mb-4">
+      <h3>Write a post</h3>
+      <form method="post" action="{% url 'groups:post_create' group.group_id %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <label class="sr-only" for="post-content">Your post</label>
+        <textarea id="post-content" name="content" class="form-textarea" rows="3" maxlength="1000" placeholder="Share something with the group..." required></textarea>
+        <button type="submit" class="btn btn-primary btn-sm mt-2">Post ↗</button>
+      </form>
+    </div>
+
+    {% for post in posts %}
+      <article class="card card-white post">
+        <header class="post-head">
+          <a class="table-user" href="{% url 'accounts:user_profile' post.userid %}">
+            {% include 'includes/avatar.html' with user_id=post.userid username=post.username has_avatar=post.has_avatar size='sm' %}
+            <strong>{{ post.username }}</strong>
+          </a>
+          <span class="text-muted post-time">{{ post.post_time|date:"M j, Y H:i" }}</span>
+          {% if post.userid == current_user.userid %}
+            <form method="post" action="{% url 'groups:post_delete' post.post_id %}" data-confirm="Delete this post?">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ next_url }}">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
+          {% endif %}
+        </header>
+        <p class="post-body">{{ post.content }}</p>
+
+        <div class="comments">
+          {% for c in post.comments %}
+            <div class="comment">
+              <div class="comment-head">
+                <a href="{% url 'accounts:user_profile' c.userid %}"><strong>{{ c.username }}</strong></a>
+                <span class="text-muted post-time">{{ c.comment_time|date:"M j, H:i" }}</span>
+                {% if c.userid == current_user.userid %}
+                  <form method="post" action="{% url 'groups:comment_delete' c.comment_id %}" data-confirm="Delete this comment?">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="link-button">Delete</button></form>
+                {% endif %}
+              </div>
+              <p class="comment-body">{{ c.content }}</p>
+            </div>
+          {% endfor %}
+          <form method="post" action="{% url 'groups:comment_create' post.post_id %}" class="comment-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <label class="sr-only" for="comment-{{ post.post_id }}">Comment</label>
+            <input type="text" id="comment-{{ post.post_id }}" name="content" class="form-input" maxlength="500" placeholder="Write a comment..." required>
+            <button type="submit" class="btn btn-sm">Reply</button>
+          </form>
+        </div>
+      </article>
+    {% empty %}
+      <div class="card card-white"><div class="empty-state"><p>No posts yet. Be the first to write one!</p></div></div>
+    {% endfor %}
+    {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+  </div>
+
+  <aside class="group-side">
+    <div class="card card-white">
+      <h3>Members</h3>
+      <ul class="member-list">
+        {% for m in members %}
+          <li><a class="table-user" href="{% url 'accounts:user_profile' m.userid %}">
+            {% include 'includes/avatar.html' with user_id=m.userid username=m.username has_avatar=m.has_avatar size='sm' %}
+            <span>{{ m.username }}</span></a>
+            {% if m.role == 'admin' %}<span class="badge badge-primary">Admin</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if group.member_count > members|length %}<p class="form-hint">Showing {{ members|length }} of {{ group.member_count }} members.</p>{% endif %}
+    </div>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

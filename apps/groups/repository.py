@@ -1,0 +1,174 @@
+"""All SQL for groups, posts and comments."""
+from psycopg2 import errors as pg_errors  # noqa: F401
+
+from apps.core.db import db_cursor
+
+# Fixed SQL fragments (never user input) for the two list tabs
+_TAB_CONDITIONS = {
+    'discover': 'NOT g.is_private',
+    'mine': 'EXISTS (SELECT 1 FROM user_group x WHERE x.group_id = g.group_id AND x.userid = %(me)s)',
+}
+_INTEREST_FILTER = """(%(interest)s::int IS NULL OR EXISTS
+    (SELECT 1 FROM group_interest gi WHERE gi.group_id = g.group_id AND gi.interest_id = %(interest)s))"""
+
+_GROUP_COLUMNS = """
+    g.group_id, g.group_name, g.description, g.is_private, g.created_at,
+    (SELECT COUNT(*) FROM user_group ug WHERE ug.group_id = g.group_id) AS member_count,
+    (SELECT ARRAY_AGG(i.interest_name ORDER BY i.interest_name)
+       FROM group_interest gi JOIN interest i ON i.interest_id = gi.interest_id
+      WHERE gi.group_id = g.group_id) AS interests,
+    (SELECT ug.role FROM user_group ug WHERE ug.group_id = g.group_id AND ug.userid = %(me)s) AS my_role
+"""
+
+
+def count_groups(me, tab, interest_id):
+    with db_cursor() as cur:
+        cur.execute(f"""SELECT COUNT(*) AS n FROM grouptable g
+                        WHERE {_TAB_CONDITIONS[tab]} AND {_INTEREST_FILTER}""",
+                    {'me': me, 'interest': interest_id})
+        return cur.fetchone()['n']
+
+
+def list_groups(me, tab, interest_id, limit, offset):
+    with db_cursor() as cur:
+        cur.execute(f"""SELECT {_GROUP_COLUMNS} FROM grouptable g
+                        WHERE {_TAB_CONDITIONS[tab]} AND {_INTEREST_FILTER}
+                        ORDER BY member_count DESC, LOWER(g.group_name), g.group_id
+                        LIMIT %(limit)s OFFSET %(offset)s""",
+                    {'me': me, 'interest': interest_id, 'limit': limit, 'offset': offset})
+        return cur.fetchall()
+
+
+def get_group(group_id, me):
+    with db_cursor() as cur:
+        cur.execute(f"""SELECT {_GROUP_COLUMNS},
+                               (SELECT u.username FROM users u WHERE u.userid = g.created_by) AS creator
+                        FROM grouptable g WHERE g.group_id = %(gid)s""", {'me': me, 'gid': group_id})
+        return cur.fetchone()
+
+
+def list_members(group_id, limit):
+    with db_cursor() as cur:
+        cur.execute("""SELECT u.userid, u.username, (u.avatar_data IS NOT NULL) AS has_avatar, ug.role
+                       FROM user_group ug JOIN users u ON u.userid = ug.userid
+                       WHERE ug.group_id = %s
+                       ORDER BY (ug.role = 'admin') DESC, ug.joined_at, u.userid
+                       LIMIT %s""", (group_id, limit))
+        return cur.fetchall()
+
+
+def create_group(me, name, description, is_private, interest_ids):
+    """Create the group, make the creator its admin and store its interests: one transaction."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO grouptable (group_name, description, created_by, is_private)
+                       VALUES (%s, %s, %s, %s) RETURNING group_id""", (name, description, me, is_private))
+        group_id = cur.fetchone()['group_id']
+        cur.execute("INSERT INTO user_group (userid, group_id, role) VALUES (%s, %s, 'admin')", (me, group_id))
+        cur.executemany('INSERT INTO group_interest (group_id, interest_id) VALUES (%s, %s)',
+                        [(group_id, i) for i in interest_ids])
+        return group_id
+
+
+def join_group(me, group_id):
+    """'joined', 'already', or 'missing' (no such PUBLIC group)."""
+    with db_cursor(commit=True) as cur:
+        cur.execute('SELECT is_private FROM grouptable WHERE group_id = %s', (group_id,))
+        group = cur.fetchone()
+        if group is None or group['is_private']:
+            return 'missing'
+        cur.execute("""INSERT INTO user_group (userid, group_id) VALUES (%s, %s)
+                       ON CONFLICT DO NOTHING""", (me, group_id))
+        return 'joined' if cur.rowcount else 'already'
+
+
+def leave_group(me, group_id):
+    """
+    'left', 'not_member', 'only_admin' (others still need an admin) or 'only_member'.
+    The membership rows are locked while counting, so two admins leaving at the
+    same moment cannot both succeed and leave a group with nobody in charge.
+    """
+    with db_cursor(commit=True) as cur:
+        cur.execute("""SELECT userid, role FROM user_group WHERE group_id = %s ORDER BY userid FOR UPDATE""",
+                    (group_id,))
+        members = cur.fetchall()
+        mine = next((m for m in members if m['userid'] == me), None)
+        if mine is None:
+            return 'not_member'
+        if len(members) == 1:
+            return 'only_member'
+        if mine['role'] == 'admin' and sum(1 for m in members if m['role'] == 'admin') == 1:
+            return 'only_admin'
+        cur.execute('DELETE FROM user_group WHERE userid = %s AND group_id = %s', (me, group_id))
+        return 'left'
+
+
+# --- Posts and comments -----------------------------------------------------------
+def count_posts(group_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT COUNT(*) AS n FROM grouppost WHERE group_id = %s', (group_id,))
+        return cur.fetchone()['n']
+
+
+def list_posts(group_id, limit, offset):
+    with db_cursor() as cur:
+        cur.execute("""SELECT p.post_id, p.content, p.post_time, u.userid, u.username,
+                              (u.avatar_data IS NOT NULL) AS has_avatar
+                       FROM grouppost p JOIN users u ON u.userid = p.userid
+                       WHERE p.group_id = %s
+                       ORDER BY p.post_time DESC, p.post_id DESC
+                       LIMIT %s OFFSET %s""", (group_id, limit, offset))
+        return cur.fetchall()
+
+
+def list_comments(post_ids):
+    if not post_ids:
+        return []
+    with db_cursor() as cur:
+        cur.execute("""SELECT c.comment_id, c.post_id, c.content, c.comment_time, u.userid, u.username,
+                              (u.avatar_data IS NOT NULL) AS has_avatar
+                       FROM groupcomment c JOIN users u ON u.userid = c.userid
+                       WHERE c.post_id = ANY(%s)
+                       ORDER BY c.comment_time, c.comment_id""", (list(post_ids),))
+        return cur.fetchall()
+
+
+def create_post(me, group_id, content):
+    """Only members can post; the membership check is part of the INSERT itself."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO grouppost (group_id, userid, content)
+                       SELECT %(g)s, %(u)s, %(c)s
+                       WHERE EXISTS (SELECT 1 FROM user_group WHERE group_id = %(g)s AND userid = %(u)s)
+                       RETURNING post_id""", {'g': group_id, 'u': me, 'c': content})
+        return cur.fetchone() is not None
+
+
+def create_comment(me, post_id, content):
+    """Comment on a post of a group I belong to. Returns the group id, or None if not allowed."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO groupcomment (post_id, userid, content)
+                       SELECT p.post_id, %(u)s, %(c)s
+                       FROM grouppost p
+                       JOIN user_group ug ON ug.group_id = p.group_id AND ug.userid = %(u)s
+                       WHERE p.post_id = %(p)s
+                       RETURNING (SELECT group_id FROM grouppost WHERE post_id = %(p)s) AS group_id""",
+                    {'u': me, 'c': content, 'p': post_id})
+        row = cur.fetchone()
+        return row['group_id'] if row else None
+
+
+def delete_post(me, post_id):
+    """Delete my own post. Returns its group id, or None."""
+    with db_cursor(commit=True) as cur:
+        cur.execute('DELETE FROM grouppost WHERE post_id = %s AND userid = %s RETURNING group_id', (post_id, me))
+        row = cur.fetchone()
+        return row['group_id'] if row else None
+
+
+def delete_comment(me, comment_id):
+    """Delete my own comment. Returns the group id of its post, or None."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("""DELETE FROM groupcomment c USING grouppost p
+                       WHERE c.comment_id = %s AND c.userid = %s AND p.post_id = c.post_id
+                       RETURNING p.group_id""", (comment_id, me))
+        row = cur.fetchone()
+        return row['group_id'] if row else None
