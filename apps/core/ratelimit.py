@@ -60,3 +60,19 @@ class RateLimiter:
         minutes = max(1, -(-self.seconds_left() // 60))
         unit = 'minute' if minutes == 1 else 'minutes'
         return f'Too many failed attempts. Please try again in {minutes} {unit}.'
+
+
+def hit_fixed_window(scope, identifier, max_hits, window_seconds):
+    """
+    Count one action in the current time slot. Returns False when the person has
+    already used up max_hits in this slot (slots are window_seconds long).
+    Used for chat sending, where a steady talker must not be locked out for good.
+    """
+    slot = int(time.time() // window_seconds)
+    key = 'fw:' + hashlib.sha256(f'{scope}|{identifier}|{slot}'.encode()).hexdigest()
+    cache.add(key, 0, timeout=window_seconds + 1)
+    try:
+        return cache.incr(key) <= max_hits
+    except ValueError:  # the slot expired between add() and incr()
+        cache.set(key, 1, timeout=window_seconds + 1)
+        return True

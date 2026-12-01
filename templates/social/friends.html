@@ -26,6 +26,7 @@
             <td>{{ row.created_at|date:"M j, Y" }}</td>
             <td>
               <div class="table-actions">
+                <a class="btn btn-sm btn-primary" href="{% url 'messaging:chat' row.userid %}">Message</a>
                 <a class="btn btn-sm" href="{% url 'accounts:user_profile' row.userid %}">Profile</a>
                 <form method="post" action="{% url 'social:unfriend' row.userid %}" data-confirm="Remove {{ row.username }} from your friends?">
                   {% csrf_token %}

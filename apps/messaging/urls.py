@@ -1,6 +1,13 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
+
+from . import views
 
 app_name = 'messaging'
 
-# Routes are added in later sprints.
-urlpatterns = []
+urlpatterns = [
+    path('', views.inbox, name='inbox'),
+    path('chat/<int:user_id>/', views.chat, name='chat'),
+    path('chat/<int:user_id>/send/', views.send, name='send'),
+    path('chat/<int:user_id>/poll/', views.poll, name='poll'),
+    path('chat/<int:user_id>/older/', views.older, name='older'),
+]

@@ -35,6 +35,9 @@ RATING_MAX = 5
 
 # --- Chat -------------------------------------------------------------------
 CHAT_POLL_SECONDS = 4
+MESSAGE_MAX_LENGTH = 2000
+MESSAGE_RATE_MAX = 20       # messages allowed ...
+MESSAGE_RATE_WINDOW = 10    # ... per this many seconds
 
 # --- Avatars (stored in the database, not on disk) --------------------------
 AVATAR_MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # reject uploads bigger than 2 MB

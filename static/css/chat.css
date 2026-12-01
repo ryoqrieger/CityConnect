@@ -53,3 +53,12 @@
 @media (max-width: 900px) {
   .chat-bubble { max-width: 88%; }
 }
+
+.chat-input-row .form-textarea {
+  flex: 1;
+  min-height: 52px;
+  max-height: 160px;
+}
+.chat-error {
+  margin-top: var(--space-2);
+}
