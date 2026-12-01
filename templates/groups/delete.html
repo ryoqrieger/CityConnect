@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Delete Group{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="card card-white">
+    <h1>Delete group</h1>
+    <p>This permanently deletes <strong>{{ group.group_name }}</strong> with all its posts, comments, memberships and events. It cannot be undone.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="confirm-name">Type the group name to confirm</label>
+        <input type="text" id="confirm-name" name="confirm_name" class="form-input" autocomplete="off" required>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-danger">Delete forever</button>
+        <a class="btn" href="{% url 'groups:detail' group.group_id %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

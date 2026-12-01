@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Members of {{ group.group_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/groups.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ group.group_name }} · members</h1>
+  <a class="btn btn-sm" href="{% url 'groups:detail' group.group_id %}">Back to group</a>
+</div>
+
+{% if is_admin and group.is_private %}
+  <div class="card card-white mb-4">
+    <h3>Add a friend to this private group</h3>
+    <form method="post" action="{% url 'groups:member_add' group.group_id %}" class="comment-form">
+      {% csrf_token %}
+      <label class="sr-only" for="add-username">Username</label>
+      <input type="text" id="add-username" name="username" class="form-input" maxlength="30" placeholder="Their username" required>
+      <button type="submit" class="btn btn-sm btn-primary">Add ↗</button>
+    </form>
+    <p class="form-hint">You can only add people who are your friends.</p>
+  </div>
+{% endif %}
+
+<div class="card card-white">
+  <p class="text-muted mb-0">{{ pager.total }} member{{ pager.total|pluralize }}</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Member</th><th>Role</th><th>Joined</th>{% if is_admin %}<th>Actions</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for m in rows %}
+        <tr>
+          <td>
+            <a class="table-user" href="{% url 'accounts:user_profile' m.userid %}">
+              {% include 'includes/avatar.html' with user_id=m.userid username=m.username has_avatar=m.has_avatar size='sm' %}
+              <strong>{{ m.username }}</strong>
+            </a>
+          </td>
+          <td>{% if m.role == 'admin' %}<span class="badge badge-primary">Admin</span>{% else %}<span class="badge">Member</span>{% endif %}</td>
+          <td>{{ m.joined_at|date:"M j, Y" }}</td>
+          {% if is_admin %}
+          <td>
+            {% if m.userid != current_user.userid %}
+              <div class="table-actions">
+                <form method="post" action="{% url 'groups:member_role' group.group_id m.userid %}">{% csrf_token %}
+                  <input type="hidden" name="next" value="{{ next_url }}">
+                  <input type="hidden" name="role" value="{% if m.role == 'admin' %}member{% else %}admin{% endif %}">
+                  <button type="submit" class="btn btn-sm">{% if m.role == 'admin' %}Make member{% else %}Make admin{% endif %}</button></form>
+                <form method="post" action="{% url 'groups:member_remove' group.group_id m.userid %}" data-confirm="Remove {{ m.username }} from the group?">{% csrf_token %}
+                  <input type="hidden" name="next" value="{{ next_url }}">
+                  <button type="submit" class="btn btn-sm btn-danger">Remove</button></form>
+              </div>
+            {% else %}<span class="text-muted">You</span>{% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' with pager=pager %}
+</div>
+{% endblock %}

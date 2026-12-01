@@ -157,18 +157,140 @@ def create_comment(me, post_id, content):
 
 
 def delete_post(me, post_id):
-    """Delete my own post. Returns its group id, or None."""
+    """Delete a post I wrote, or any post in a group where I am an admin. Returns its group id or None."""
     with db_cursor(commit=True) as cur:
-        cur.execute('DELETE FROM grouppost WHERE post_id = %s AND userid = %s RETURNING group_id', (post_id, me))
+        cur.execute("""DELETE FROM grouppost p
+                       WHERE p.post_id = %(post)s
+                         AND (p.userid = %(me)s OR EXISTS (SELECT 1 FROM user_group ug
+                              WHERE ug.group_id = p.group_id AND ug.userid = %(me)s AND ug.role = 'admin'))
+                       RETURNING p.group_id""", {'post': post_id, 'me': me})
         row = cur.fetchone()
         return row['group_id'] if row else None
 
 
 def delete_comment(me, comment_id):
-    """Delete my own comment. Returns the group id of its post, or None."""
+    """Delete my comment, or any comment in a group where I am an admin. Returns the group id or None."""
     with db_cursor(commit=True) as cur:
         cur.execute("""DELETE FROM groupcomment c USING grouppost p
-                       WHERE c.comment_id = %s AND c.userid = %s AND p.post_id = c.post_id
-                       RETURNING p.group_id""", (comment_id, me))
+                       WHERE c.comment_id = %(comment)s AND p.post_id = c.post_id
+                         AND (c.userid = %(me)s OR EXISTS (SELECT 1 FROM user_group ug
+                              WHERE ug.group_id = p.group_id AND ug.userid = %(me)s AND ug.role = 'admin'))
+                       RETURNING p.group_id""", {'comment': comment_id, 'me': me})
         row = cur.fetchone()
         return row['group_id'] if row else None
+
+
+# --- Admin tools ---------------------------------------------------------------------
+def get_edit_data(group_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT group_name, description, is_private FROM grouptable WHERE group_id = %s', (group_id,))
+        row = cur.fetchone()
+        cur.execute('SELECT interest_id FROM group_interest WHERE group_id = %s', (group_id,))
+        row['interest_ids'] = [r['interest_id'] for r in cur.fetchall()]
+        return row
+
+
+def update_group(group_id, name, description, is_private, interest_ids):
+    with db_cursor(commit=True) as cur:
+        cur.execute("""UPDATE grouptable SET group_name = %s, description = %s, is_private = %s
+                       WHERE group_id = %s""", (name, description, is_private, group_id))
+        cur.execute('DELETE FROM group_interest WHERE group_id = %s', (group_id,))
+        cur.executemany('INSERT INTO group_interest (group_id, interest_id) VALUES (%s, %s)',
+                        [(group_id, i) for i in interest_ids])
+
+
+def count_members(group_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT COUNT(*) AS n FROM user_group WHERE group_id = %s', (group_id,))
+        return cur.fetchone()['n']
+
+
+def list_members_page(group_id, limit, offset):
+    with db_cursor() as cur:
+        cur.execute("""SELECT u.userid, u.username, (u.avatar_data IS NOT NULL) AS has_avatar,
+                              ug.role, ug.joined_at
+                       FROM user_group ug JOIN users u ON u.userid = ug.userid
+                       WHERE ug.group_id = %s
+                       ORDER BY (ug.role = 'admin') DESC, LOWER(u.username), u.userid
+                       LIMIT %s OFFSET %s""", (group_id, limit, offset))
+        return cur.fetchall()
+
+
+def _lock_members(cur, group_id):
+    """Lock every membership row of the group, so admin actions run one at a time."""
+    cur.execute('SELECT userid, role FROM user_group WHERE group_id = %s ORDER BY userid FOR UPDATE', (group_id,))
+    return {r['userid']: r['role'] for r in cur.fetchall()}
+
+
+def remove_member(actor, group_id, target):
+    """'removed', 'forbidden' (actor is not an admin), 'self' or 'missing'."""
+    with db_cursor(commit=True) as cur:
+        roles = _lock_members(cur, group_id)
+        if roles.get(actor) != 'admin':
+            return 'forbidden'
+        if target == actor:
+            return 'self'
+        if target not in roles:
+            return 'missing'
+        cur.execute('DELETE FROM user_group WHERE group_id = %s AND userid = %s', (group_id, target))
+        return 'removed'
+
+
+def set_role(actor, group_id, target, role):
+    """'changed', 'forbidden', 'self', 'missing' or 'same'. An admin cannot change their own role."""
+    with db_cursor(commit=True) as cur:
+        roles = _lock_members(cur, group_id)
+        if roles.get(actor) != 'admin':
+            return 'forbidden'
+        if target == actor:
+            return 'self'
+        if target not in roles:
+            return 'missing'
+        if roles[target] == role:
+            return 'same'
+        cur.execute('UPDATE user_group SET role = %s WHERE group_id = %s AND userid = %s', (role, group_id, target))
+        return 'changed'
+
+
+def add_member_by_username(actor, group_id, username):
+    """
+    Admins add a FRIEND of theirs to a PRIVATE group.
+    Returns 'added' (with the username) or one of: forbidden, public, not_found, restricted, not_friend, already.
+    """
+    with db_cursor(commit=True) as cur:
+        roles = _lock_members(cur, group_id)
+        if roles.get(actor) != 'admin':
+            return 'forbidden', None
+        cur.execute('SELECT is_private FROM grouptable WHERE group_id = %s', (group_id,))
+        if not cur.fetchone()['is_private']:
+            return 'public', None
+        cur.execute('SELECT userid, username, is_restricted FROM users WHERE LOWER(username) = LOWER(%s)',
+                    (username,))
+        user = cur.fetchone()
+        if user is None:
+            return 'not_found', None
+        if user['is_restricted']:
+            return 'restricted', user['username']
+        if user['userid'] in roles:
+            return 'already', user['username']
+        cur.execute("""SELECT 1 FROM friendship
+                       WHERE user1_id = LEAST(%s, %s) AND user2_id = GREATEST(%s, %s)""",
+                    (actor, user['userid'], actor, user['userid']))
+        if cur.fetchone() is None:
+            return 'not_friend', user['username']
+        cur.execute("INSERT INTO user_group (userid, group_id, role) VALUES (%s, %s, 'member')",
+                    (user['userid'], group_id))
+        return 'added', user['username']
+
+
+def delete_group(actor, group_id, confirm_name):
+    """'deleted', 'forbidden' or 'name_mismatch'. Posts, comments, memberships and events go with it."""
+    with db_cursor(commit=True) as cur:
+        roles = _lock_members(cur, group_id)
+        if roles.get(actor) != 'admin':
+            return 'forbidden'
+        cur.execute('SELECT group_name FROM grouptable WHERE group_id = %s', (group_id,))
+        if cur.fetchone()['group_name'] != confirm_name:
+            return 'name_mismatch'
+        cur.execute('DELETE FROM grouptable WHERE group_id = %s', (group_id,))
+        return 'deleted'

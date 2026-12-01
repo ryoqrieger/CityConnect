@@ -18,6 +18,10 @@
         <form method="post" action="{% url 'groups:join' group.group_id %}">{% csrf_token %}
           <button type="submit" class="btn btn-sm btn-success">Join group ↗</button></form>
       {% endif %}
+      {% if is_admin %}
+        <a class="btn btn-sm btn-primary" href="{% url 'groups:edit' group.group_id %}">Edit group</a>
+        <a class="btn btn-sm btn-danger" href="{% url 'groups:delete' group.group_id %}">Delete group</a>
+      {% endif %}
       <a class="btn btn-sm" href="{% url 'groups:list' %}">All groups</a>
     </div>
   </div>
@@ -52,7 +56,7 @@
             <strong>{{ post.username }}</strong>
           </a>
           <span class="text-muted post-time">{{ post.post_time|date:"M j, Y H:i" }}</span>
-          {% if post.userid == current_user.userid %}
+          {% if post.userid == current_user.userid or is_admin %}
             <form method="post" action="{% url 'groups:post_delete' post.post_id %}" data-confirm="Delete this post?">{% csrf_token %}
               <input type="hidden" name="next" value="{{ next_url }}">
               <button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
@@ -66,7 +70,7 @@
               <div class="comment-head">
                 <a href="{% url 'accounts:user_profile' c.userid %}"><strong>{{ c.username }}</strong></a>
                 <span class="text-muted post-time">{{ c.comment_time|date:"M j, H:i" }}</span>
-                {% if c.userid == current_user.userid %}
+                {% if c.userid == current_user.userid or is_admin %}
                   <form method="post" action="{% url 'groups:comment_delete' c.comment_id %}" data-confirm="Delete this comment?">{% csrf_token %}
                     <input type="hidden" name="next" value="{{ next_url }}">
                     <button type="submit" class="link-button">Delete</button></form>
@@ -101,7 +105,7 @@
             {% if m.role == 'admin' %}<span class="badge badge-primary">Admin</span>{% endif %}</li>
         {% endfor %}
       </ul>
-      {% if group.member_count > members|length %}<p class="form-hint">Showing {{ members|length }} of {{ group.member_count }} members.</p>{% endif %}
+      <a class="btn btn-sm mt-2" href="{% url 'groups:members' group.group_id %}">{% if is_admin %}Manage members{% else %}All {{ group.member_count }} members{% endif %} ↗</a>
     </div>
   </aside>
 </div>

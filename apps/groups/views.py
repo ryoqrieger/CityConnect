@@ -9,12 +9,12 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from apps.accounts import repository as accounts_repository
 from apps.accounts.auth import safe_next_url
 from apps.core.components import (GROUP_MEMBERS_SHOWN, GROUP_WRITE_RATE_MAX, GROUP_WRITE_RATE_WINDOW,
-                                  GROUPS_PER_PAGE, POSTS_PER_PAGE)
+                                  GROUPS_PER_PAGE, MEMBERS_PER_PAGE, POSTS_PER_PAGE)
 from apps.core.decorators import login_required_custom
 from apps.core.ratelimit import hit_fixed_window
 from apps.core.utils import paginate, parse_page, querystring_without_page
 from apps.groups import repository
-from apps.groups.forms import CommentForm, GroupForm, PostForm
+from apps.groups.forms import CommentForm, GroupForm, MemberAddForm, PostForm
 
 logger = logging.getLogger(__name__)
 
@@ -139,8 +139,8 @@ def leave(request, group_id):
     outcomes = {
         'left': (messages.success, 'You left the group.'),
         'not_member': (messages.info, 'You are not a member of that group.'),
-        'only_admin': (messages.error, 'You are the only admin. Make another member an admin before you leave.'),
-        'only_member': (messages.error, 'You are the only member, so you cannot leave. An admin can delete the group.'),
+        'only_admin': (messages.error, 'You are the only admin. Make another member an admin before you leave, or delete the group.'),
+        'only_member': (messages.error, 'You are the only member, so you cannot leave. You can delete the group instead.'),
     }
     return _group_action(request, lambda: repository.leave_group(request.current_user['userid'], group_id), outcomes)
 
@@ -197,7 +197,7 @@ def post_delete(request, post_id):
         messages.error(request, GENERIC_ERROR)
     else:
         (messages.success if done else messages.error)(
-            request, 'Post deleted.' if done else 'You can only delete your own posts.')
+            request, 'Post deleted.' if done else 'You cannot delete that post.')
     return redirect(safe_next_url(request, 'groups:list'))
 
 
@@ -211,5 +211,162 @@ def comment_delete(request, comment_id):
         messages.error(request, GENERIC_ERROR)
     else:
         (messages.success if done else messages.error)(
-            request, 'Comment deleted.' if done else 'You can only delete your own comments.')
+            request, 'Comment deleted.' if done else 'You cannot delete that comment.')
     return redirect(safe_next_url(request, 'groups:list'))
+
+
+# --- Admin tools -----------------------------------------------------------------------
+def _admin_group(request, group_id):
+    """The group, but only for its admins: outsiders of a private group get 404, other users are told no."""
+    group = _visible_group(group_id, request.current_user['userid'])
+    if group['my_role'] != 'admin':
+        messages.error(request, 'Only group admins can do that.')
+        return None
+    return group
+
+
+@login_required_custom
+@require_http_methods(['GET', 'POST'])
+def edit(request, group_id):
+    try:
+        group = _admin_group(request, group_id)
+        if group is None:
+            return redirect('groups:detail', group_id=group_id)
+        current = repository.get_edit_data(group_id)
+        form = GroupForm(request.POST if request.method == 'POST' else None, initial={
+            'group_name': current['group_name'], 'description': current['description'],
+            'is_private': current['is_private'], 'interests': [str(i) for i in current['interest_ids']]})
+        valid = request.method == 'POST' and form.is_valid()
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Could not open the edit-group page')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('groups:detail', group_id=group_id)
+    if valid:
+        data = form.cleaned_data
+        try:
+            repository.update_group(group_id, data['group_name'], data['description'], data['is_private'],
+                                    [int(i) for i in data['interests']])
+        except Exception:
+            logger.exception('Could not update the group')
+            form.add_error(None, GENERIC_ERROR)
+        else:
+            messages.success(request, 'Group updated.')
+            return redirect('groups:detail', group_id=group_id)
+    return render(request, 'groups/edit.html', {'form': form, 'group': group})
+
+
+@login_required_custom
+@require_safe
+def members(request, group_id):
+    me = request.current_user['userid']
+    try:
+        group = _visible_group(group_id, me)
+        if group['my_role'] is None:
+            messages.info(request, 'Join the group to see its members.')
+            return redirect('groups:detail', group_id=group_id)
+        pager = paginate(repository.count_members(group_id), parse_page(request), MEMBERS_PER_PAGE)
+        rows = repository.list_members_page(group_id, pager.per_page, pager.offset)
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Could not load members')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('groups:detail', group_id=group_id)
+    return render(request, 'groups/members.html', {
+        'group': group, 'rows': rows, 'pager': pager, 'is_admin': group['my_role'] == 'admin',
+        'next_url': request.get_full_path(), 'add_form': MemberAddForm(),
+    })
+
+
+def _member_action(request, group_id, run, outcomes):
+    me = request.current_user['userid']
+    _visible_group(group_id, me)  # 404 for outsiders of a private group
+    try:
+        outcome = run(me)
+    except Exception:
+        logger.exception('Member action failed')
+        messages.error(request, GENERIC_ERROR)
+    else:
+        level, text = outcomes[outcome]
+        level(request, text)
+    return redirect(safe_next_url(request, reverse('groups:members', args=[group_id])))
+
+
+@login_required_custom
+@require_POST
+def member_remove(request, group_id, user_id):
+    outcomes = {
+        'removed': (messages.success, 'Member removed.'),
+        'forbidden': (messages.error, 'Only group admins can do that.'),
+        'self': (messages.error, 'Use "Leave group" to remove yourself.'),
+        'missing': (messages.info, 'That person is not a member.'),
+    }
+    return _member_action(request, group_id, lambda me: repository.remove_member(me, group_id, user_id), outcomes)
+
+
+@login_required_custom
+@require_POST
+def member_role(request, group_id, user_id):
+    role = 'admin' if request.POST.get('role') == 'admin' else 'member'
+    outcomes = {
+        'changed': (messages.success, 'Now an admin.' if role == 'admin' else 'No longer an admin.'),
+        'same': (messages.info, 'Nothing changed.'),
+        'forbidden': (messages.error, 'Only group admins can do that.'),
+        'self': (messages.error, 'You cannot change your own role. Ask another admin.'),
+        'missing': (messages.info, 'That person is not a member.'),
+    }
+    return _member_action(request, group_id, lambda me: repository.set_role(me, group_id, user_id, role), outcomes)
+
+
+@login_required_custom
+@require_POST
+def member_add(request, group_id):
+    form = MemberAddForm(request.POST)
+    me = request.current_user['userid']
+    _visible_group(group_id, me)
+    if form.is_valid():
+        try:
+            outcome, username = repository.add_member_by_username(me, group_id, form.cleaned_data['username'])
+        except Exception:
+            logger.exception('Could not add the member')
+            messages.error(request, GENERIC_ERROR)
+        else:
+            text = {
+                'added': (messages.success, f'{username} was added to the group.'),
+                'forbidden': (messages.error, 'Only group admins can do that.'),
+                'public': (messages.info, 'People join public groups themselves.'),
+                'not_found': (messages.error, 'No one has that username.'),
+                'restricted': (messages.error, 'That account cannot be added.'),
+                'not_friend': (messages.error, 'You can only add your friends. Send them a friend request first.'),
+                'already': (messages.info, f'{username} is already a member.'),
+            }[outcome]
+            text[0](request, text[1])
+    else:
+        messages.error(request, form.errors['username'][0])
+    return redirect(reverse('groups:members', args=[group_id]))
+
+
+@login_required_custom
+@require_http_methods(['GET', 'POST'])
+def delete(request, group_id):
+    me = request.current_user['userid']
+    try:
+        group = _admin_group(request, group_id)
+        if group is None:
+            return redirect('groups:detail', group_id=group_id)
+        if request.method == 'POST':
+            outcome = repository.delete_group(me, group_id, request.POST.get('confirm_name', '').strip())
+            if outcome == 'deleted':
+                messages.success(request, f'The group "{group["group_name"]}" was deleted.')
+                return redirect('groups:list')
+            messages.error(request, 'The name did not match, so nothing was deleted.'
+                           if outcome == 'name_mismatch' else 'Only group admins can do that.')
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Could not delete the group')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('groups:detail', group_id=group_id)
+    return render(request, 'groups/delete.html', {'group': group})

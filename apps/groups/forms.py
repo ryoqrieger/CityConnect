@@ -49,3 +49,13 @@ class CommentForm(PostForm):
     content = forms.CharField(max_length=COMMENT_MAX_LENGTH, error_messages={
         'required': 'Please write something first.',
         'max_length': f'Comments can have at most {COMMENT_MAX_LENGTH} characters.'})
+
+
+class MemberAddForm(forms.Form):
+    username = forms.CharField(max_length=30, error_messages={'required': 'Please type a username.'})
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip()
+        if not username:
+            raise forms.ValidationError('Please type a username.')
+        return username
