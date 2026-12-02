@@ -6,7 +6,13 @@
 {% block content %}
 <div class="page-header">
   <h1>Mail</h1>
-  <a class="btn btn-sm" href="{% if mail.is_sender %}{% url 'mail:sent' %}{% else %}{% url 'mail:inbox' %}{% endif %}">← Back to {% if mail.is_sender %}Sent{% else %}Inbox{% endif %}</a>
+  {% if mail.is_binned %}
+    <a class="btn btn-sm" href="{% url 'mail:bin' %}">← Back to Bin</a>
+  {% elif mail.is_sender %}
+    <a class="btn btn-sm" href="{% url 'mail:sent' %}">← Back to Sent</a>
+  {% else %}
+    <a class="btn btn-sm" href="{% url 'mail:inbox' %}">← Back to Inbox</a>
+  {% endif %}
 </div>
 
 <article class="card card-white mail-read">
@@ -22,10 +28,21 @@
     <span class="mail-read-date">{{ mail.sent_at|date:"M j, Y H:i" }}</span>
   </div>
   <div class="mail-body">{{ mail.body|linebreaks }}</div>
-  {% if not mail.is_sender %}
-    <div class="flex flex-wrap gap-2">
-      <a class="btn btn-primary" href="{% url 'mail:compose' %}?reply={{ mail.mail_id }}">Reply ↗</a>
-    </div>
-  {% endif %}
+  {% if mail.is_binned %}<p class="form-hint">This mail is in your Bin.</p>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% if not mail.is_sender %}<a class="btn btn-primary" href="{% url 'mail:compose' %}?reply={{ mail.mail_id }}">Reply ↗</a>{% endif %}
+    {% if mail.is_binned %}
+      <form method="post" action="{% url 'mail:restore' mail.mail_id %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{% if mail.is_sender %}{% url 'mail:sent' %}{% else %}{% url 'mail:inbox' %}{% endif %}">
+        <button type="submit" class="btn">Restore</button></form>
+      <form method="post" action="{% url 'mail:purge' mail.mail_id %}" data-confirm="Delete this mail forever? This cannot be undone.">{% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'mail:bin' %}">
+        <button type="submit" class="btn btn-danger">Delete forever</button></form>
+    {% else %}
+      <form method="post" action="{% url 'mail:delete' mail.mail_id %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{% if mail.is_sender %}{% url 'mail:sent' %}{% else %}{% url 'mail:inbox' %}{% endif %}">
+        <button type="submit" class="btn btn-danger">Delete</button></form>
+    {% endif %}
+  </div>
 </article>
 {% endblock %}

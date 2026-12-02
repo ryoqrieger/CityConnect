@@ -1,12 +1,20 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}{% if folder == 'sent' %}Sent{% else %}Inbox{% endif %} · Mail{% endblock %}
+{% block title %}{% if folder == 'sent' %}Sent{% elif folder == 'bin' %}Bin{% else %}Inbox{% endif %} · Mail{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/mail.css' %}">{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <h1>Mail</h1>
-  <a class="btn btn-primary" href="{% url 'mail:compose' %}">Compose ↗</a>
+  <div class="flex flex-wrap gap-2">
+    {% if folder == 'bin' and rows %}
+      <form method="post" action="{% url 'mail:empty_bin' %}" data-confirm="Delete everything in the Bin forever? This cannot be undone.">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Empty Bin</button>
+      </form>
+    {% endif %}
+    <a class="btn btn-primary" href="{% url 'mail:compose' %}">Compose ↗</a>
+  </div>
 </div>
 
 {% include 'mail/_tabs.html' %}
@@ -15,7 +23,7 @@
   {% if rows %}
     <div class="table-wrap">
       <table class="data-table mail-table">
-        <thead><tr><th>{% if folder == 'sent' %}To{% else %}From{% endif %}</th><th>Subject</th><th>Date</th></tr></thead>
+        <thead><tr><th>{% if folder == 'sent' %}To{% elif folder == 'bin' %}Person{% else %}From{% endif %}</th><th>Subject</th><th>Date</th><th>Actions</th></tr></thead>
         <tbody>
           {% for row in rows %}
           <tr class="{% if folder == 'inbox' and not row.is_read %}mail-unread{% endif %}">
@@ -34,6 +42,23 @@
             <td class="mail-date">
               {{ row.sent_at|date:"M j, Y H:i" }}
               {% if folder == 'sent' %}<span class="badge{% if row.is_read %} badge-success{% endif %}">{% if row.is_read %}Read{% else %}Unread{% endif %}</span>{% endif %}
+              {% if folder == 'bin' %}<span class="badge">{% if row.is_sender %}Sent{% else %}Received{% endif %}</span>{% endif %}
+            </td>
+            <td>
+              <div class="table-actions">
+                {% if folder == 'bin' %}
+                  <form method="post" action="{% url 'mail:restore' row.mail_id %}">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-sm">Restore</button></form>
+                  <form method="post" action="{% url 'mail:purge' row.mail_id %}" data-confirm="Delete this mail forever? This cannot be undone.">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-sm btn-danger">Delete forever</button></form>
+                {% else %}
+                  <form method="post" action="{% url 'mail:delete' row.mail_id %}">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
+                {% endif %}
+              </div>
             </td>
           </tr>
           {% endfor %}
@@ -45,10 +70,12 @@
     <div class="empty-state">
       {% if folder == 'sent' %}
         <p>You have not sent any mail yet.</p>
+      {% elif folder == 'bin' %}
+        <p>The Bin is empty. Deleted mail waits here until you delete it forever.</p>
       {% else %}
         <p>Your inbox is empty.</p>
       {% endif %}
-      <a class="btn btn-sm btn-primary" href="{% url 'mail:compose' %}">Write a mail</a>
+      {% if folder != 'bin' %}<a class="btn btn-sm btn-primary" href="{% url 'mail:compose' %}">Write a mail</a>{% endif %}
     </div>
   {% endif %}
 </div>

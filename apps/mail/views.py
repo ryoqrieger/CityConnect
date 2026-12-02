@@ -3,8 +3,9 @@ import logging
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from apps.accounts.auth import safe_next_url
 from apps.core.components import MAIL_FRIEND_CHOICES, MAIL_PER_PAGE
 from apps.core.decorators import login_required_custom
 from apps.core.utils import paginate, parse_page
@@ -27,12 +28,16 @@ def _folder(request, folder):
     me = request.current_user['userid']
     try:
         pager = paginate(repository.count_folder(me, folder), parse_page(request), MAIL_PER_PAGE)
-        rows = repository.list_folder(me, folder, pager.per_page, pager.offset)
+        if folder == 'bin':
+            rows = repository.list_bin(me, pager.per_page, pager.offset)
+        else:
+            rows = repository.list_folder(me, folder, pager.per_page, pager.offset)
     except Exception:
         logger.exception('Could not load the %s folder', folder)
         messages.error(request, 'Could not load your mail. Please try again.')
         return redirect('accounts:dashboard')
-    return render(request, 'mail/folder.html', {'folder': folder, 'rows': rows, 'pager': pager})
+    return render(request, 'mail/folder.html', {
+        'folder': folder, 'rows': rows, 'pager': pager, 'next_url': request.get_full_path()})
 
 
 @login_required_custom
@@ -62,6 +67,12 @@ def _reply_initial(request, reply_id):
     if mail is None or mail['is_sender']:
         raise Http404('Mail not found.')
     return {'to': mail['sender_name'], 'subject': services.reply_subject(mail['subject'])}
+
+
+@login_required_custom
+@require_safe
+def bin_folder(request):
+    return _folder(request, 'bin')
 
 
 @login_required_custom
@@ -119,3 +130,56 @@ def read(request, mail_id):
         messages.error(request, 'Could not open that mail. Please try again.')
         return redirect('mail:inbox')
     return render(request, 'mail/read.html', {'mail': mail})
+
+
+def _bin_action(request, mail_id, action, success, fail, default):
+    try:
+        done = action(request.current_user['userid'], mail_id)
+    except Exception:
+        logger.exception('Mail action failed')
+        messages.error(request, GENERIC_ERROR)
+        return redirect(safe_next_url(request, default))
+    if done:
+        messages.success(request, success)
+    else:
+        messages.error(request, fail)
+    return redirect(safe_next_url(request, default))
+
+
+@login_required_custom
+@require_POST
+def delete(request, mail_id):
+    """Move a mail to my Bin."""
+    return _bin_action(request, mail_id, repository.move_to_bin, 'Mail moved to the Bin.',
+                       'That mail could not be found.', 'mail:inbox')
+
+
+@login_required_custom
+@require_POST
+def restore(request, mail_id):
+    return _bin_action(request, mail_id, repository.restore, 'Mail restored.',
+                       'That mail is not in your Bin.', 'mail:bin')
+
+
+@login_required_custom
+@require_POST
+def purge(request, mail_id):
+    """Delete a mail from my Bin forever."""
+    return _bin_action(request, mail_id, repository.purge, 'Mail deleted forever.',
+                       'That mail is not in your Bin.', 'mail:bin')
+
+
+@login_required_custom
+@require_POST
+def empty_bin(request):
+    try:
+        count = repository.empty_bin(request.current_user['userid'])
+    except Exception:
+        logger.exception('Could not empty the Bin')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('mail:bin')
+    if count:
+        messages.success(request, f'Bin emptied: {count} mail{"s" if count != 1 else ""} deleted forever.')
+    else:
+        messages.info(request, 'Your Bin is already empty.')
+    return redirect('mail:bin')
