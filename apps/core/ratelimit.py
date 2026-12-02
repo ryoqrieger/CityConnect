@@ -66,7 +66,7 @@ def hit_fixed_window(scope, identifier, max_hits, window_seconds):
     """
     Count one action in the current time slot. Returns False when the person has
     already used up max_hits in this slot (slots are window_seconds long).
-    Used for chat sending, where a steady talker must not be locked out for good.
+    Used for sending mail and group posts, where a steady talker must not be locked out for good.
     """
     slot = int(time.time() // window_seconds)
     key = 'fw:' + hashlib.sha256(f'{scope}|{identifier}|{slot}'.encode()).hexdigest()

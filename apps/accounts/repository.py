@@ -8,8 +8,9 @@ def get_session_user(user_id):
         cur.execute("""
             SELECT u.userid, u.username, u.is_admin, u.is_restricted,
                    LEFT(md5(u.password), 12) AS pw_fp,
-                   (SELECT COUNT(*) FROM message m
-                     WHERE m.receiver_id = u.userid AND NOT m.is_read) AS unread_messages,
+                   (SELECT COUNT(*) FROM mail m
+                     WHERE m.receiver_id = u.userid AND NOT m.is_read
+                       AND m.receiver_binned_at IS NULL AND NOT m.receiver_purged) AS unread_mail,
                    (SELECT COUNT(*) FROM notification n
                      WHERE n.recipient_id = u.userid AND NOT n.is_read) AS unread_notifications
             FROM users u

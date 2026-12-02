@@ -8,7 +8,7 @@
 
   Context provided by the Sprint 1 context processor:
     current_user (dict: userid, username, is_admin) or None for guests
-    unread_messages, unread_notifications (integers)
+    unread_mail, unread_notifications (integers)
 {% endcomment %}
 {% url 'core:home' as home_url %}
 {% url 'core:about' as about_url %}
@@ -24,7 +24,7 @@
 {% url 'groups:list' as groups_url %}
 {% url 'social:friends' as friends_url %}
 {% url 'social:manage_requests' as requests_url %}
-{% url 'messaging:inbox' as messages_url %}
+{% url 'mail:inbox' as mail_url %}
 {% url 'adminpanel:dashboard' as admin_url %}
 
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
@@ -60,7 +60,7 @@
         <span class="nav-group-title">Network</span>
         {% include 'includes/nav_item.html' with num='05' label='Friends' url=friends_url color='orange' match_view='social:friends' %}
         {% include 'includes/nav_item.html' with num='06' label='Requests' url=requests_url color='yellow' match_view='social:manage_requests' match_view2='social:sent_requests' %}
-        {% include 'includes/nav_item.html' with num='07' label='Messages' url=messages_url color='green' match_app='messaging' badge=unread_messages %}
+        {% include 'includes/nav_item.html' with num='07' label='Mail' url=mail_url color='green' match_app='mail' badge=unread_mail %}
       </div>
 
       <div class="nav-group">

@@ -12,7 +12,7 @@
 DROP TABLE IF EXISTS
     notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
-    message, friendrequest, friendship, user_interest, interest,
+    mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
 CASCADE;
 
@@ -108,20 +108,28 @@ CREATE INDEX friendrequest_receiver_idx ON friendrequest (receiver_id, status);
 CREATE INDEX friendrequest_sender_idx   ON friendrequest (sender_id, status);
 
 -- ------------------------------------------------------------
--- Messages
+-- Mail
 -- ------------------------------------------------------------
-CREATE TABLE message (
-    message_id  SERIAL PRIMARY KEY,
-    sender_id   INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
-    receiver_id INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
-    content     TEXT NOT NULL CHECK (BTRIM(content) <> ''),   -- blank messages are rejected
-    "timestamp" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    is_read     BOOLEAN NOT NULL DEFAULT FALSE,
+CREATE TABLE mail (
+    mail_id           SERIAL PRIMARY KEY,
+    sender_id         INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    receiver_id       INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    subject           VARCHAR(150) NOT NULL CHECK (BTRIM(subject) <> ''),
+    body              TEXT NOT NULL CHECK (BTRIM(body) <> ''),
+    sent_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_read           BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Each person has their own copy of the folders: moving a mail to the bin
+    -- (binned_at) or deleting it forever (purged) never touches the other person's copy.
+    sender_binned_at   TIMESTAMPTZ,
+    receiver_binned_at TIMESTAMPTZ,
+    sender_purged      BOOLEAN NOT NULL DEFAULT FALSE,
+    receiver_purged    BOOLEAN NOT NULL DEFAULT FALSE,
     CHECK (sender_id <> receiver_id)
 );
-CREATE INDEX message_sender_receiver_idx ON message (sender_id, receiver_id, message_id);
-CREATE INDEX message_receiver_sender_idx ON message (receiver_id, sender_id, message_id);
-CREATE INDEX message_unread_idx          ON message (receiver_id) WHERE NOT is_read;
+CREATE INDEX mail_receiver_idx ON mail (receiver_id, sent_at DESC, mail_id DESC);
+CREATE INDEX mail_sender_idx   ON mail (sender_id, sent_at DESC, mail_id DESC);
+CREATE INDEX mail_unread_idx   ON mail (receiver_id)
+    WHERE NOT is_read AND receiver_binned_at IS NULL AND NOT receiver_purged;
 
 -- ------------------------------------------------------------
 -- Groups
@@ -217,7 +225,7 @@ CREATE TABLE notification (
     notification_id SERIAL PRIMARY KEY,
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
-                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_message', 'event_created')),
+                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{% if folder == 'sent' %}Sent{% else %}Inbox{% endif %} · Mail{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mail.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Mail</h1>
+  <a class="btn btn-primary" href="{% url 'mail:compose' %}">Compose ↗</a>
+</div>
+
+{% include 'mail/_tabs.html' %}
+
+<div class="card card-white">
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="data-table mail-table">
+        <thead><tr><th>{% if folder == 'sent' %}To{% else %}From{% endif %}</th><th>Subject</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr class="{% if folder == 'inbox' and not row.is_read %}mail-unread{% endif %}">
+            <td>
+              <a class="table-user" href="{% url 'accounts:user_profile' row.other_id %}">
+                {% include 'includes/avatar.html' with user_id=row.other_id username=row.other_name has_avatar=row.other_has_avatar size='sm' %}
+                <strong>{{ row.other_name }}</strong>
+              </a>
+            </td>
+            <td class="mail-subject-cell">
+              <a class="mail-link" href="{% url 'mail:read' row.mail_id %}">
+                <span class="mail-subject">{{ row.subject }}</span>
+                <span class="mail-snippet">{{ row.snippet|truncatechars:70 }}</span>
+              </a>
+            </td>
+            <td class="mail-date">
+              {{ row.sent_at|date:"M j, Y H:i" }}
+              {% if folder == 'sent' %}<span class="badge{% if row.is_read %} badge-success{% endif %}">{% if row.is_read %}Read{% else %}Unread{% endif %}</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include 'includes/pagination.html' with pager=pager %}
+  {% else %}
+    <div class="empty-state">
+      {% if folder == 'sent' %}
+        <p>You have not sent any mail yet.</p>
+      {% else %}
+        <p>Your inbox is empty.</p>
+      {% endif %}
+      <a class="btn btn-sm btn-primary" href="{% url 'mail:compose' %}">Write a mail</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

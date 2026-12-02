@@ -8,7 +8,7 @@ DB_CONNECT_TIMEOUT = 10  # seconds to wait when opening a connection
 # Tables created by schema/schema.sql, in the order they are listed by check_db
 DB_TABLES = (
     'city', 'neighborhood', 'users', 'interest', 'user_interest',
-    'friendship', 'friendrequest', 'message',
+    'friendship', 'friendrequest', 'mail',
     'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
     'event', 'event_participation', 'user_rating', 'notification',
 )
@@ -25,7 +25,7 @@ MATCH_SCOPES = ('city', 'neighborhood')
 MATCHES_PER_PAGE = 10
 FRIENDS_PER_PAGE = 10
 REQUESTS_PER_PAGE = 10
-MESSAGES_PER_PAGE = 50
+MAIL_PER_PAGE = 15
 ADMIN_PER_PAGE = 10
 GROUPS_PER_PAGE = 9
 POSTS_PER_PAGE = 10
@@ -36,10 +36,11 @@ RATING_MIN = 1
 RATING_MAX = 5
 
 # --- Chat -------------------------------------------------------------------
-CHAT_POLL_SECONDS = 4
-MESSAGE_MAX_LENGTH = 2000
-MESSAGE_RATE_MAX = 20       # messages allowed ...
-MESSAGE_RATE_WINDOW = 10    # ... per this many seconds
+MAIL_SUBJECT_MAX = 150
+MAIL_BODY_MAX = 5000
+MAIL_RATE_MAX = 10        # mails allowed ...
+MAIL_RATE_WINDOW = 60     # ... per this many seconds
+MAIL_FRIEND_CHOICES = 500  # friends offered as suggestions in the To box
 
 # --- Avatars (stored in the database, not on disk) --------------------------
 AVATAR_MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # reject uploads bigger than 2 MB

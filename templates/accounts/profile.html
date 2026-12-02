@@ -25,7 +25,7 @@
             <button type="submit" class="btn btn-primary btn-sm">Add friend ↗</button></form>
         {% elif relation == 'friends' %}
           <span class="badge badge-success">✓ Friends</span>
-          <a class="btn btn-primary btn-sm" href="{% url 'messaging:chat' p.userid %}">Message ↗</a>
+          <a class="btn btn-primary btn-sm" href="{% url 'mail:compose' %}?to={{ p.username|urlencode }}">Send mail ↗</a>
           <form method="post" action="{% url 'social:unfriend' p.userid %}" data-confirm="Remove {{ p.username }} from your friends?">{% csrf_token %}
             <input type="hidden" name="next" value="{{ next_url }}">
             <button type="submit" class="btn btn-danger btn-sm">Unfriend</button></form>

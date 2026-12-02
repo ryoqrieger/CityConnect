@@ -3,6 +3,6 @@ def current_user(request):
     user = getattr(request, 'current_user', None)
     return {
         'current_user': user,
-        'unread_messages': user['unread_messages'] if user else 0,
+        'unread_mail': user['unread_mail'] if user else 0,
         'unread_notifications': user['unread_notifications'] if user else 0,
     }

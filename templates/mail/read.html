@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ mail.subject }} · Mail{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mail.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Mail</h1>
+  <a class="btn btn-sm" href="{% if mail.is_sender %}{% url 'mail:sent' %}{% else %}{% url 'mail:inbox' %}{% endif %}">← Back to {% if mail.is_sender %}Sent{% else %}Inbox{% endif %}</a>
+</div>
+
+<article class="card card-white mail-read">
+  <h2 class="mail-read-subject">{{ mail.subject }}</h2>
+  <div class="mail-read-meta">
+    {% if mail.is_sender %}
+      {% include 'includes/avatar.html' with user_id=mail.receiver_id username=mail.receiver_name has_avatar=mail.receiver_has_avatar size='sm' %}
+      <div><span class="text-muted">To</span> <a class="table-user" href="{% url 'accounts:user_profile' mail.receiver_id %}"><strong>{{ mail.receiver_name }}</strong></a></div>
+    {% else %}
+      {% include 'includes/avatar.html' with user_id=mail.sender_id username=mail.sender_name has_avatar=mail.sender_has_avatar size='sm' %}
+      <div><span class="text-muted">From</span> <a class="table-user" href="{% url 'accounts:user_profile' mail.sender_id %}"><strong>{{ mail.sender_name }}</strong></a></div>
+    {% endif %}
+    <span class="mail-read-date">{{ mail.sent_at|date:"M j, Y H:i" }}</span>
+  </div>
+  <div class="mail-body">{{ mail.body|linebreaks }}</div>
+  {% if not mail.is_sender %}
+    <div class="flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'mail:compose' %}?reply={{ mail.mail_id }}">Reply ↗</a>
+    </div>
+  {% endif %}
+</article>
+{% endblock %}

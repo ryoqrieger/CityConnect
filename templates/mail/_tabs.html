@@ -1,0 +1,5 @@
+{# Folder tabs. Usage: include with folder='inbox'|'sent'. #}
+<nav class="mail-tabs" aria-label="Mail folders">
+  <a class="btn btn-sm{% if folder == 'inbox' %} btn-primary{% endif %}" href="{% url 'mail:inbox' %}">Inbox{% if current_user.unread_mail %} <span class="badge badge-danger">{{ current_user.unread_mail }}</span>{% endif %}</a>
+  <a class="btn btn-sm{% if folder == 'sent' %} btn-primary{% endif %}" href="{% url 'mail:sent' %}">Sent</a>
+</nav>
