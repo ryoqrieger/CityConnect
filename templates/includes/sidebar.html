@@ -22,6 +22,7 @@
 {% url 'accounts:profile' as profile_url %}
 {% url 'accounts:change_password' as password_url %}
 {% url 'groups:list' as groups_url %}
+{% url 'events:list' as events_url %}
 {% url 'social:friends' as friends_url %}
 {% url 'social:manage_requests' as requests_url %}
 {% url 'mail:inbox' as mail_url %}
@@ -53,23 +54,24 @@
 
       <div class="nav-group">
         <span class="nav-group-title">Community</span>
-        {% include 'includes/nav_item.html' with num='04' label='Groups' url=groups_url color='purple' match_app='groups' match_view='events:list' %}
+        {% include 'includes/nav_item.html' with num='04' label='Groups' url=groups_url color='purple' match_app='groups' %}
+        {% include 'includes/nav_item.html' with num='05' label='Events' url=events_url color='orange' match_app='events' %}
       </div>
 
       <div class="nav-group">
         <span class="nav-group-title">Network</span>
-        {% include 'includes/nav_item.html' with num='05' label='Friends' url=friends_url color='orange' match_view='social:friends' %}
-        {% include 'includes/nav_item.html' with num='06' label='Requests' url=requests_url color='yellow' match_view='social:manage_requests' match_view2='social:sent_requests' %}
-        {% include 'includes/nav_item.html' with num='07' label='Mail' url=mail_url color='green' match_app='mail' badge=unread_mail %}
+        {% include 'includes/nav_item.html' with num='06' label='Friends' url=friends_url color='orange' match_view='social:friends' %}
+        {% include 'includes/nav_item.html' with num='07' label='Requests' url=requests_url color='yellow' match_view='social:manage_requests' match_view2='social:sent_requests' %}
+        {% include 'includes/nav_item.html' with num='08' label='Mail' url=mail_url color='green' match_app='mail' badge=unread_mail %}
       </div>
 
       <div class="nav-group">
         <span class="nav-group-title">Account</span>
-        {% include 'includes/nav_item.html' with num='08' label='My Profile' url=profile_url color='purple' match_view='accounts:profile' match_view2='accounts:edit_profile' %}
-        {% include 'includes/nav_item.html' with num='09' label='Settings' url=password_url color='yellow' match_view='accounts:change_password' %}
-        {% include 'includes/nav_item.html' with num='10' label='About' url=about_url color='blue' match_view='core:about' %}
+        {% include 'includes/nav_item.html' with num='09' label='My Profile' url=profile_url color='purple' match_view='accounts:profile' match_view2='accounts:edit_profile' %}
+        {% include 'includes/nav_item.html' with num='10' label='Settings' url=password_url color='yellow' match_view='accounts:change_password' %}
+        {% include 'includes/nav_item.html' with num='11' label='About' url=about_url color='blue' match_view='core:about' %}
         {% if current_user.is_admin %}
-          {% include 'includes/nav_item.html' with num='11' label='Admin' url=admin_url color='orange' match_app='adminpanel' %}
+          {% include 'includes/nav_item.html' with num='12' label='Admin' url=admin_url color='orange' match_app='adminpanel' %}
         {% endif %}
       </div>
     {% else %}

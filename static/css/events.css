@@ -1,0 +1,44 @@
+/* ============================================================
+   EVENTS - event cards, event page
+   ============================================================ */
+.event-when {
+  font-weight: 700;
+  margin-bottom: var(--space-2);
+}
+.event-title {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.event-card p {
+  margin-bottom: var(--space-2);
+}
+.event-actions {
+  margin-top: var(--space-3);
+}
+.event-header {
+  margin-bottom: var(--space-4);
+}
+.event-header h1 {
+  overflow-wrap: anywhere;
+}
+.event-desc {
+  overflow-wrap: anywhere;
+}
+.group-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.group-events li {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-thin);
+}
+.group-events li:last-child {
+  border-bottom: 0;
+}
+.group-events a {
+  color: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

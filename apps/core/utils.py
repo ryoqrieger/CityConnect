@@ -15,6 +15,9 @@ Typical use in a view:
     # ...  LIMIT %s OFFSET %s  with (pager.per_page, pager.offset)
 """
 from dataclasses import dataclass, field
+from datetime import datetime
+
+from django.utils import timezone
 
 from apps.core.components import PAGE_WINDOW
 
@@ -95,3 +98,8 @@ def paginate(total, page, per_page):
         next_page=min(page + 1, total_pages),
         page_range=get_page_range(total_pages, page),
     )
+
+
+def local_now():
+    """Now in the site's time zone (TIME_ZONE) as a plain datetime, for comparing with event dates."""
+    return timezone.localtime(timezone.now()).replace(tzinfo=None)

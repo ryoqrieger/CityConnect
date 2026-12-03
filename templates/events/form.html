@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{% if event %}Edit Event{% else %}New Event{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}"><link rel="stylesheet" href="{% static 'css/events.css' %}">{% endblock %}
+{% block extra_js %}<script src="{% static 'js/neighborhood_filter.js' %}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>{% if event %}Edit event{% else %}New event{% endif %}</h1></div>
+<div class="auth-container">
+  <div class="card card-white">
+    <p class="text-muted">Group: <strong>{{ group_name }}</strong></p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form_errors.html' %}
+      {% include 'includes/form_field.html' with field=form.event_name %}
+      {% include 'includes/form_field.html' with field=form.event_description %}
+      {% include 'includes/form_field.html' with field=form.event_date %}
+      {% include 'includes/form_field.html' with field=form.event_time %}
+      {% include 'includes/form_field.html' with field=form.city %}
+      {% include 'includes/form_field.html' with field=form.neighborhood %}
+      {% include 'includes/form_field.html' with field=form.capacity %}
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">{% if event %}Save changes{% else %}Create event{% endif %} ↗</button>
+        <a class="btn" href="{% if event %}{% url 'events:detail' event.event_id %}{% else %}{% url 'events:list' %}{% endif %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

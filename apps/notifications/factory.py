@@ -65,6 +65,14 @@ class NewMailCreator(NotificationCreator):
                            reverse('mail:read', args=[details['mail_id']]))
 
 
+class EventCreatedCreator(NotificationCreator):
+    notif_type = 'event_created'
+
+    def create(self, recipient_id, **details):
+        return self._build(recipient_id, f'New event in {details["group_name"]}: {details["event_name"]}',
+                           reverse('events:detail', args=[details['event_id']]))
+
+
 class UnknownNotificationType(ValueError):
     pass
 
@@ -92,3 +100,4 @@ notification_factory = NotificationFactory()
 notification_factory.register(FriendRequestCreator())
 notification_factory.register(RequestAcceptedCreator())
 notification_factory.register(NewMailCreator())
+notification_factory.register(EventCreatedCreator())

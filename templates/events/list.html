@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Events{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/events.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Events</h1>
+</div>
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Which events">
+    <a class="btn btn-sm{% if tab == 'upcoming' %} btn-primary{% endif %}" href="?tab=upcoming{% if city_code %}&amp;city={{ city_code }}{% endif %}">Upcoming</a>
+    <a class="btn btn-sm{% if tab == 'going' %} btn-primary{% endif %}" href="?tab=going{% if city_code %}&amp;city={{ city_code }}{% endif %}">I'm going</a>
+    <a class="btn btn-sm{% if tab == 'groups' %} btn-primary{% endif %}" href="?tab=groups{% if city_code %}&amp;city={{ city_code }}{% endif %}">My groups</a>
+    <a class="btn btn-sm{% if tab == 'past' %} btn-primary{% endif %}" href="?tab=past{% if city_code %}&amp;city={{ city_code }}{% endif %}">Past</a>
+  </div>
+  <form method="get" class="flex items-center gap-1">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <label class="sr-only" for="city-filter">Filter by city</label>
+    <select id="city-filter" name="city" class="form-select">
+      <option value="">All cities</option>
+      {% for c in cities %}<option value="{{ c.city_code }}"{% if c.city_code == city_code %} selected{% endif %}>{{ c.city_name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm">Filter</button>
+  </form>
+</div>
+
+{% if admin_groups %}
+  <p class="form-hint">Create an event for a group you manage:
+    {% for g in admin_groups|slice:":5" %}<a href="{% url 'events:create' g.group_id %}">{{ g.group_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if admin_groups|length > 5 %} and more (open the group page){% endif %}.</p>
+{% endif %}
+
+{% if rows %}
+  <div class="card-grid">
+    {% for e in rows %}
+      <div class="card card-white event-card">
+        <p class="event-when">{{ e.event_date|date:"D, M j, Y" }} · {{ e.event_time|time:"g:i A" }}</p>
+        <h3><a class="event-title" href="{% url 'events:detail' e.event_id %}">{{ e.event_name }}</a></h3>
+        <p class="text-muted">in <a href="{% url 'groups:detail' e.group_id %}">{{ e.group_name }}</a>{% if e.is_private %} <span class="badge badge-purple">Private</span>{% endif %}</p>
+        {% if e.city_name %}<p class="text-muted">📍 {% if e.area_name %}{{ e.area_name }}, {% endif %}{{ e.city_name }}</p>{% endif %}
+        <p class="text-muted">👥 {{ e.going_count }}{% if e.capacity %} / {{ e.capacity }}{% endif %} going</p>
+        <div class="flex flex-wrap items-center gap-2 event-actions">
+          <a class="btn btn-sm btn-primary" href="{% url 'events:detail' e.event_id %}">View ↗</a>
+          {% if e.i_am_going %}<span class="badge badge-success">✓ Going</span>{% endif %}
+          {% if e.is_past %}<span class="badge">Ended</span>{% elif e.capacity and e.going_count >= e.capacity and not e.i_am_going %}<span class="badge badge-danger">Full</span>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+{% else %}
+  <div class="card card-white"><div class="empty-state">
+    <p>{% if tab == 'going' %}You are not going to any upcoming event yet.{% elif tab == 'groups' %}No upcoming events in your groups.{% elif tab == 'past' %}No past events.{% else %}No upcoming events found.{% endif %}</p>
+    <a class="btn btn-sm" href="{% url 'groups:list' %}">Browse groups</a>
+  </div></div>
+{% endif %}
+{% endblock %}

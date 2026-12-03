@@ -1,4 +1,6 @@
 """All SQL for notifications."""
+from psycopg2.extras import execute_values
+
 from apps.core.db import db_cursor
 
 
@@ -7,6 +9,15 @@ def insert(notification):
         cur.execute("""INSERT INTO notification (recipient_id, notif_type, message, url)
                        VALUES (%s, %s, %s, %s)""",
                     (notification.recipient_id, notification.notif_type, notification.message, notification.url))
+
+
+def insert_many(notifications):
+    """Store many notifications in one transaction (one round trip)."""
+    rows = [(n.recipient_id, n.notif_type, n.message, n.url) for n in notifications]
+    if not rows:
+        return
+    with db_cursor(commit=True) as cur:
+        execute_values(cur, "INSERT INTO notification (recipient_id, notif_type, message, url) VALUES %s", rows)
 
 
 def count_all(me):

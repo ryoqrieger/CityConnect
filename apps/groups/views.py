@@ -8,11 +8,12 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from apps.accounts import repository as accounts_repository
 from apps.accounts.auth import safe_next_url
-from apps.core.components import (GROUP_MEMBERS_SHOWN, GROUP_WRITE_RATE_MAX, GROUP_WRITE_RATE_WINDOW,
+from apps.core.components import (GROUP_EVENTS_SHOWN, GROUP_MEMBERS_SHOWN, GROUP_WRITE_RATE_MAX, GROUP_WRITE_RATE_WINDOW,
                                   GROUPS_PER_PAGE, MEMBERS_PER_PAGE, POSTS_PER_PAGE)
 from apps.core.decorators import login_required_custom
 from apps.core.ratelimit import hit_fixed_window
-from apps.core.utils import paginate, parse_page, querystring_without_page
+from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
+from apps.events import repository as events_repository
 from apps.groups import repository
 from apps.groups.forms import CommentForm, GroupForm, MemberAddForm, PostForm
 
@@ -92,6 +93,7 @@ def detail(request, group_id):
             for post in posts:
                 post['comments'] = by_post.get(post['post_id'], [])
             context.update(posts=posts, pager=pager, members=repository.list_members(group_id, GROUP_MEMBERS_SHOWN),
+                           events=events_repository.upcoming_for_group(me, local_now(), group_id, GROUP_EVENTS_SHOWN),
                            querystring=querystring_without_page(request), next_url=request.get_full_path())
     except Http404:
         raise

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ event.event_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/groups.css' %}"><link rel="stylesheet" href="{% static 'css/events.css' %}">{% endblock %}
+
+{% block content %}
+<div class="card card-white event-header">
+  <p class="event-when">{{ event.event_date|date:"l, F j, Y" }} · {{ event.event_time|time:"g:i A" }}
+    {% if event.is_past %}<span class="badge">Ended</span>{% endif %}</p>
+  <h1>{{ event.event_name }}</h1>
+  <p class="text-muted">Hosted by <a href="{% url 'groups:detail' event.group_id %}">{{ event.group_name }}</a>
+    {% if event.is_private %}<span class="badge badge-purple">Private</span>{% endif %}
+    · created by <a href="{% url 'accounts:user_profile' event.creator_id %}">{{ event.creator_name }}</a></p>
+  {% if event.city_name %}<p>📍 {% if event.area_name %}{{ event.area_name }}, {% endif %}{{ event.city_name }}</p>{% endif %}
+  {% if event.event_description %}<p class="event-desc">{{ event.event_description|linebreaksbr }}</p>{% endif %}
+  <p class="profile-meta">👥 {{ event.going_count }}{% if event.capacity %} / {{ event.capacity }}{% endif %} going{% if is_full and not event.is_past %} · <strong>Full</strong>{% endif %}</p>
+
+  <div class="flex flex-wrap items-center gap-2">
+    {% if not event.is_past %}
+      {% if event.i_am_going %}
+        <form method="post" action="{% url 'events:leave' event.event_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm">Not going anymore</button></form>
+      {% elif is_member and not is_full %}
+        <form method="post" action="{% url 'events:join' event.event_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm btn-success">I'm going ↗</button></form>
+      {% elif not is_member %}
+        <a class="btn btn-sm btn-primary" href="{% url 'groups:detail' event.group_id %}">Join the group to take part ↗</a>
+      {% endif %}
+    {% endif %}
+    {% if event.i_am_going %}<span class="badge badge-success">✓ You are going</span>{% endif %}
+    {% if can_manage %}
+      {% if not event.is_past %}<a class="btn btn-sm btn-primary" href="{% url 'events:edit' event.event_id %}">Edit event</a>{% endif %}
+      <form method="post" action="{% url 'events:delete' event.event_id %}" data-confirm="Delete this event? Everyone going will lose their place.">{% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-danger">Delete event</button></form>
+    {% endif %}
+    <a class="btn btn-sm" href="{% url 'events:list' %}">All events</a>
+  </div>
+</div>
+
+<div class="card card-white">
+  <h3>Who is going</h3>
+  {% if attendees %}
+    <ul class="member-list">
+      {% for a in attendees %}
+        <li><a class="table-user" href="{% url 'accounts:user_profile' a.userid %}">
+          {% include 'includes/avatar.html' with user_id=a.userid username=a.username has_avatar=a.has_avatar size='sm' %}
+          <span>{{ a.username }}</span></a></li>
+      {% endfor %}
+    </ul>
+    {% if more_attendees %}<p class="text-muted">and {{ more_attendees }} more</p>{% endif %}
+  {% else %}
+    <p class="text-muted">No one yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -78,3 +78,13 @@ GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
 NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
+
+# --- Events -----------------------------------------------------------------
+EVENTS_PER_PAGE = 9
+EVENT_NAME_MAX = 100
+EVENT_DESC_MAX = 1000
+EVENT_CAPACITY_MAX = 10000
+EVENT_ATTENDEES_SHOWN = 24   # people listed on an event page
+GROUP_EVENTS_SHOWN = 5       # upcoming events listed on a group page
+EVENT_CREATE_RATE_MAX = 5    # events a person may create ...
+EVENT_CREATE_RATE_WINDOW = 600  # ... per this many seconds

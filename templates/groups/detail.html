@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{{ group.group_name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/groups.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/groups.css' %}"><link rel="stylesheet" href="{% static 'css/events.css' %}">{% endblock %}
 
 {% block content %}
 <div class="card card-white group-header">
@@ -19,6 +19,7 @@
           <button type="submit" class="btn btn-sm btn-success">Join group ↗</button></form>
       {% endif %}
       {% if is_admin %}
+        <a class="btn btn-sm btn-success" href="{% url 'events:create' group.group_id %}">Create event</a>
         <a class="btn btn-sm btn-primary" href="{% url 'groups:edit' group.group_id %}">Edit group</a>
         <a class="btn btn-sm btn-danger" href="{% url 'groups:delete' group.group_id %}">Delete group</a>
       {% endif %}
@@ -95,6 +96,19 @@
   </div>
 
   <aside class="group-side">
+    <div class="card card-white mb-4">
+      <h3>Upcoming events</h3>
+      {% if events %}
+        <ul class="group-events">
+          {% for e in events %}
+            <li><a href="{% url 'events:detail' e.event_id %}">{{ e.event_name }}</a><br>
+              <span class="text-muted">{{ e.event_date|date:"M j" }} · {{ e.event_time|time:"g:i A" }} · {{ e.going_count }} going</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted">No upcoming events.</p>
+      {% endif %}
+    </div>
     <div class="card card-white">
       <h3>Members</h3>
       <ul class="member-list">
