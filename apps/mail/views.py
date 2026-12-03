@@ -83,8 +83,9 @@ def compose(request):
         form = ComposeForm(request.POST)
         if form.is_valid():
             try:
-                _, to_name = services.send(me, form.cleaned_data['to'], form.cleaned_data['subject'],
-                                           form.cleaned_data['body'])
+                data = form.cleaned_data
+                _, to_name = services.send(me, request.current_user['username'], data['to'],
+                                           data['subject'], data['body'])
             except MailError as error:
                 form.add_error(error.field, str(error))
             except Exception:

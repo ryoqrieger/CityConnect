@@ -1,0 +1,54 @@
+/* ============================================================
+   NOTIFICATIONS - list of notifications
+   ============================================================ */
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notif-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  border-bottom: var(--border-thin);
+}
+.notif-item:last-child {
+  border-bottom: 0;
+}
+.notif-unread {
+  background: var(--bg-cream);
+}
+.notif-unread .notif-text {
+  font-weight: 800;
+}
+.notif-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.notif-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.notif-text {
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+.notif-time {
+  opacity: 0.7;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.notif-type {
+  white-space: nowrap;
+}

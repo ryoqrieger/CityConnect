@@ -1,0 +1,94 @@
+"""
+Factory pattern for notifications.
+
+Features never write notification text themselves. They ask the factory for a
+notification of a given type and it builds the right one:
+
+    notification = notification_factory.create('new_mail', recipient_id, sender_name='ria', ...)
+
+Each type has its own small "creator" class that knows its wording and link.
+A new type is one new class plus one `register` line; nothing else changes.
+"""
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
+from django.urls import reverse
+
+from apps.core.components import NOTIFICATION_SUBJECT_SHOWN
+
+
+@dataclass(frozen=True)
+class Notification:
+    """What gets stored: who gets it, its type, the text and the page it opens."""
+    recipient_id: int
+    notif_type: str
+    message: str
+    url: str
+
+
+class NotificationCreator(ABC):
+    """Builds one kind of notification."""
+    notif_type = ''
+
+    @abstractmethod
+    def create(self, recipient_id, **details):
+        """Return a Notification. Raises KeyError when a needed detail is missing."""
+
+    def _build(self, recipient_id, message, url):
+        return Notification(recipient_id, self.notif_type, message, url)
+
+
+class FriendRequestCreator(NotificationCreator):
+    notif_type = 'friend_request'
+
+    def create(self, recipient_id, **details):
+        return self._build(recipient_id, f'{details["sender_name"]} sent you a friend request.',
+                           reverse('social:manage_requests'))
+
+
+class RequestAcceptedCreator(NotificationCreator):
+    notif_type = 'request_accepted'
+
+    def create(self, recipient_id, **details):
+        return self._build(recipient_id, f'{details["friend_name"]} accepted your friend request.',
+                           reverse('accounts:user_profile', args=[details['friend_id']]))
+
+
+class NewMailCreator(NotificationCreator):
+    notif_type = 'new_mail'
+
+    def create(self, recipient_id, **details):
+        subject = details['subject']
+        if len(subject) > NOTIFICATION_SUBJECT_SHOWN:
+            subject = subject[:NOTIFICATION_SUBJECT_SHOWN].rstrip() + '…'
+        return self._build(recipient_id, f'New mail from {details["sender_name"]}: {subject}',
+                           reverse('mail:read', args=[details['mail_id']]))
+
+
+class UnknownNotificationType(ValueError):
+    pass
+
+
+class NotificationFactory:
+    def __init__(self):
+        self._creators = {}
+
+    def register(self, creator):
+        self._creators[creator.notif_type] = creator
+
+    @property
+    def types(self):
+        return tuple(self._creators)
+
+    def create(self, notif_type, recipient_id, **details):
+        try:
+            creator = self._creators[notif_type]
+        except KeyError:
+            raise UnknownNotificationType(f'No creator registered for "{notif_type}".') from None
+        return creator.create(recipient_id, **details)
+
+
+notification_factory = NotificationFactory()
+notification_factory.register(FriendRequestCreator())
+notification_factory.register(RequestAcceptedCreator())
+notification_factory.register(NewMailCreator())

@@ -26,6 +26,7 @@ MATCHES_PER_PAGE = 10
 FRIENDS_PER_PAGE = 10
 REQUESTS_PER_PAGE = 10
 MAIL_PER_PAGE = 15
+NOTIFICATIONS_PER_PAGE = 15
 ADMIN_PER_PAGE = 10
 GROUPS_PER_PAGE = 9
 POSTS_PER_PAGE = 10
@@ -72,3 +73,8 @@ GROUP_MEMBERS_SHOWN = 12
 MEMBERS_PER_PAGE = 15
 GROUP_WRITE_RATE_MAX = 10    # posts + comments allowed ...
 GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds
+
+# --- Notifications ----------------------------------------------------------
+# Must match the CHECK constraint on notification.notif_type in schema/schema.sql
+NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created')
+NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification

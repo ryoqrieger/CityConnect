@@ -6,6 +6,7 @@ urlpatterns = [
     path('', include('apps.accounts.urls')),
     path('social/', include('apps.social.urls')),
     path('mail/', include('apps.mail.urls')),
+    path('notifications/', include('apps.notifications.urls')),
     path('groups/', include('apps.groups.urls')),
     path('events/', include('apps.events.urls')),
     path('admin-panel/', include('apps.adminpanel.urls')),

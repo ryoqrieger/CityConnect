@@ -128,6 +128,13 @@ def accept_request(me, request_id):
         return cur.fetchone()['username']
 
 
+def get_request_sender(request_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT sender_id FROM friendrequest WHERE request_id = %s', (request_id,))
+        row = cur.fetchone()
+        return row['sender_id'] if row else None
+
+
 def decline_request(me, request_id):
     with db_cursor(commit=True) as cur:
         cur.execute("""UPDATE friendrequest SET status = 'declined'

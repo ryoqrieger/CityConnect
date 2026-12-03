@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Notifications{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/notifications.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Notifications</h1>
+  {% if rows %}
+  <div class="flex flex-wrap gap-2">
+    <form method="post" action="{% url 'notifications:read_all' %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <button type="submit" class="btn btn-sm">Mark all read</button></form>
+    <form method="post" action="{% url 'notifications:clear_read' %}" data-confirm="Delete all notifications you have already read?">{% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-danger">Delete read</button></form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card card-white">
+  {% if rows %}
+    <ul class="notif-list">
+      {% for n in rows %}
+      <li class="notif-item{% if not n.is_read %} notif-unread{% endif %}">
+        <form method="post" action="{% url 'notifications:open' n.notification_id %}" class="notif-main">{% csrf_token %}
+          <button type="submit" class="notif-link">
+            <span class="badge notif-type">{% if n.notif_type == 'friend_request' %}Friend request{% elif n.notif_type == 'request_accepted' %}Friend{% elif n.notif_type == 'new_mail' %}Mail{% elif n.notif_type == 'event_created' %}Event{% else %}Update{% endif %}</span>
+            <span class="notif-text">{{ n.message }}</span>
+            <span class="notif-time">{{ n.created_at|timesince }} ago</span>
+          </button>
+        </form>
+        <form method="post" action="{% url 'notifications:delete' n.notification_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm" aria-label="Delete notification">Delete</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% include 'includes/pagination.html' with pager=pager %}
+  {% else %}
+    <div class="empty-state">
+      <p>No notifications yet. Friend requests, new mail and events will show up here.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

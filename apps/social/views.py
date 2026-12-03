@@ -8,6 +8,7 @@ from apps.accounts.auth import safe_next_url
 from apps.core.components import FRIENDS_PER_PAGE, REQUESTS_PER_PAGE
 from apps.core.decorators import login_required_custom
 from apps.core.utils import paginate, parse_page
+from apps.notifications.services import notify
 from apps.social import repository
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ def send_request(request, user_id):
         messages.error(request, 'Something went wrong. Please try again.')
     else:
         if outcome == 'sent':
+            notify('friend_request', user_id, sender_name=request.current_user['username'])
             messages.success(request, f'Friend request sent to {username}.')
         else:
             level, text = SEND_MESSAGES[outcome]
@@ -57,7 +59,16 @@ def _act(request, action, success, failure, fallback):
 @login_required_custom
 @require_POST
 def accept_request(request, request_id):
-    return _act(request, lambda: repository.accept_request(request.current_user['userid'], request_id),
+    me = request.current_user
+
+    def accept():
+        name = repository.accept_request(me['userid'], request_id)
+        if name:
+            sender_id = repository.get_request_sender(request_id)
+            notify('request_accepted', sender_id, friend_name=me['username'], friend_id=me['userid'])
+        return name
+
+    return _act(request, accept,
                 lambda name: f'You and {name} are now friends.',
                 'That request is no longer available.', 'social:manage_requests')
 

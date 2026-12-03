@@ -13,7 +13,7 @@
 {% url 'core:home' as home_url %}
 {% url 'core:about' as about_url %}
 {% url 'core:search' as search_url %}
-{% url 'core:notifications' as notifications_url %}
+{% url 'notifications:list' as notifications_url %}
 {% url 'accounts:login' as login_url %}
 {% url 'accounts:signup' as signup_url %}
 {% url 'accounts:logout' as logout_url %}
@@ -48,7 +48,7 @@
         <span class="nav-group-title">Main</span>
         {% include 'includes/nav_item.html' with num='01' label='Dashboard' url=dashboard_url color='orange' match_view='accounts:dashboard' %}
         {% include 'includes/nav_item.html' with num='02' label='Find People' url=matches_url color='green' match_view='accounts:similar_interests' %}
-        {% include 'includes/nav_item.html' with num='03' label='Notifications' url=notifications_url color='blue' match_view='core:notifications' badge=unread_notifications %}
+        {% include 'includes/nav_item.html' with num='03' label='Notifications' url=notifications_url color='blue' match_app='notifications' badge=unread_notifications %}
       </div>
 
       <div class="nav-group">
