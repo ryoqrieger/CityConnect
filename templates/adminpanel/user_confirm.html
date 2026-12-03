@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Confirm{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="card card-white">
+    <h1>{{ question }}</h1>
+    <div class="table-user mb-4">
+      {% include 'includes/avatar.html' with user_id=target.userid username=target.username has_avatar=target.has_avatar size='sm' %}
+      <span><strong>{{ target.username }}</strong><br><span class="text-muted">{{ target.email }}</span></span>
+    </div>
+    <p>{{ warning }}</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">{{ button }}</button>
+        <a class="btn" href="{% if next_url %}{{ next_url }}{% else %}{% url 'adminpanel:users' %}{% endif %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

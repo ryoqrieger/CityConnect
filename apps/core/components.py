@@ -103,3 +103,10 @@ SEARCH_GROUPS_PER_PAGE = 9
 SEARCH_PREVIEW = 6           # results per kind on the "All" tab
 SEARCH_RATE_MAX = 30         # searches allowed ...
 SEARCH_RATE_WINDOW = 60      # ... per this many seconds
+
+# --- Admin panel ---------------------------------------------------------------
+ADMIN_USERS_PER_PAGE = 20
+ADMIN_NEW_DAYS = 7             # "new" users and the sign-up chart look back this many days
+ADMIN_SEARCH_MAX = 50
+ADMIN_ACTION_RATE_MAX = 30     # admin actions allowed ...
+ADMIN_ACTION_RATE_WINDOW = 60  # ... per this many seconds

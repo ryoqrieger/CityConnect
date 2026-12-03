@@ -1,0 +1,25 @@
+/* ============================================================
+   ADMIN PANEL - sign-up bars and small helpers
+   ============================================================ */
+.signup-bar {
+  width: 100%;
+  max-width: 320px;
+  height: 18px;
+  border: var(--border-thin);
+  background: var(--bg-white);
+  accent-color: var(--c-blue);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.signup-bar::-webkit-progress-bar {
+  background: var(--bg-white);
+}
+.signup-bar::-webkit-progress-value {
+  background: var(--c-blue);
+}
+.signup-bar::-moz-progress-bar {
+  background: var(--c-blue);
+}
+.signup-table td:last-child {
+  width: 50%;
+}

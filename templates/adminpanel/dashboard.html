@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}"><link rel="stylesheet" href="{% static 'css/adminpanel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Admin panel</h1>
+</div>
+{% include 'adminpanel/_tabs.html' %}
+
+{% if stats %}
+<div class="card-grid mb-4">
+  <a class="card card-blue stat-card clickable" href="{% url 'adminpanel:users' %}"><p class="stat-number">{{ stats.users }}</p><p class="stat-label">Users</p></a>
+  <a class="card card-orange stat-card clickable" href="{% url 'adminpanel:users' %}?filter=restricted"><p class="stat-number">{{ stats.restricted }}</p><p class="stat-label">Restricted</p></a>
+  <a class="card card-purple stat-card clickable" href="{% url 'adminpanel:users' %}?filter=admins"><p class="stat-number">{{ stats.admins }}</p><p class="stat-label">Admins</p></a>
+  <a class="card card-green stat-card clickable" href="{% url 'adminpanel:users' %}?filter=new"><p class="stat-number">{{ stats.new_users }}</p><p class="stat-label">New this week</p></a>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.groups }}</p><p class="stat-label">Groups</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.events }}</p><p class="stat-label">Events ({{ stats.upcoming_events }} upcoming)</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.posts }}</p><p class="stat-label">Group posts</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.comments }}</p><p class="stat-label">Comments</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.mail }}</p><p class="stat-label">Mail sent</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.ratings }}</p><p class="stat-label">Ratings</p></div>
+  <div class="card card-white stat-card"><p class="stat-number">{{ stats.friendships }}</p><p class="stat-label">Friendships</p></div>
+</div>
+
+<div class="card card-white">
+  <h3>Sign-ups in the last {{ signups|length }} days</h3>
+  <table class="data-table signup-table">
+    <thead><tr><th>Day</th><th>Sign-ups</th><th><span class="sr-only">Bar</span></th></tr></thead>
+    <tbody>
+      {% for s in signups %}
+      <tr>
+        <td>{{ s.day|date:"D, M j" }}</td>
+        <td><strong>{{ s.signups }}</strong></td>
+        <td><progress class="signup-bar" value="{{ s.signups }}" max="{{ signups_max }}">{{ s.signups }}</progress></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <div class="empty-state"><p>The numbers could not be loaded right now.</p></div>
+{% endif %}
+{% endblock %}

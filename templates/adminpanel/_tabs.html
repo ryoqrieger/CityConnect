@@ -1,0 +1,5 @@
+{% comment %}Admin panel section menu. Parameter: section.{% endcomment %}
+<div class="flex flex-wrap gap-1 mb-4" role="group" aria-label="Admin sections">
+  <a class="btn btn-sm{% if section == 'dashboard' %} btn-primary{% endif %}" href="{% url 'adminpanel:dashboard' %}">Dashboard</a>
+  <a class="btn btn-sm{% if section == 'users' %} btn-primary{% endif %}" href="{% url 'adminpanel:users' %}">Users</a>
+</div>

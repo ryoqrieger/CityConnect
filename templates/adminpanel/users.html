@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Admin · Users{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/adminpanel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Admin panel</h1>
+</div>
+{% include 'adminpanel/_tabs.html' %}
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Which users">
+    {% for f in filters %}
+      <a class="btn btn-sm{% if filter == f %} btn-primary{% endif %}" href="?filter={{ f }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ f|capfirst }}</a>
+    {% endfor %}
+  </div>
+  <form method="get" class="flex items-center gap-1">
+    <input type="hidden" name="filter" value="{{ filter }}">
+    <label class="sr-only" for="user-q">Search users</label>
+    <input type="search" id="user-q" name="q" class="form-input" value="{{ q }}" maxlength="50" placeholder="Username or email">
+    <button type="submit" class="btn btn-sm">Search</button>
+  </form>
+</div>
+
+<div class="card card-white">
+  <p class="text-muted mb-0">{{ pager.total }} user{{ pager.total|pluralize }}</p>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>User</th><th>Email</th><th>City</th><th>Joined</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for u in rows %}
+        <tr>
+          <td>
+            <a class="table-user" href="{% url 'accounts:user_profile' u.userid %}">
+              {% include 'includes/avatar.html' with user_id=u.userid username=u.username has_avatar=u.has_avatar size='sm' %}
+              <strong>{{ u.username }}</strong>
+            </a>
+          </td>
+          <td>{{ u.email }}</td>
+          <td>{{ u.city_name|default:"–" }}</td>
+          <td>{{ u.created_at|date:"M j, Y" }}</td>
+          <td>
+            {% if u.is_admin %}<span class="badge badge-purple">Admin</span>{% endif %}
+            {% if u.is_restricted %}<span class="badge badge-danger">Restricted</span>{% endif %}
+            {% if not u.is_admin and not u.is_restricted %}<span class="badge">Member</span>{% endif %}
+          </td>
+          <td>
+            {% if u.userid == current_user.userid %}<span class="text-muted">You</span>
+            {% else %}
+              <div class="table-actions">
+                {% if u.is_restricted %}
+                  <a class="btn btn-sm" href="{% url 'adminpanel:user_action' u.userid 'unrestrict' %}?next={{ next_url|urlencode }}">Lift restriction</a>
+                {% elif not u.is_admin %}
+                  <a class="btn btn-sm btn-danger" href="{% url 'adminpanel:user_action' u.userid 'restrict' %}?next={{ next_url|urlencode }}">Restrict</a>
+                {% endif %}
+                {% if u.is_admin %}
+                  <a class="btn btn-sm" href="{% url 'adminpanel:user_action' u.userid 'remove-admin' %}?next={{ next_url|urlencode }}">Remove admin</a>
+                {% elif not u.is_restricted %}
+                  <a class="btn btn-sm" href="{% url 'adminpanel:user_action' u.userid 'make-admin' %}?next={{ next_url|urlencode }}">Make admin</a>
+                {% endif %}
+              </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+  {% else %}
+    <div class="empty-state"><p>No users match.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
