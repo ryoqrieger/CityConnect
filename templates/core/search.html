@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Search{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/groups.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>Search</h1></div>
+
+<form method="get" class="flex flex-wrap items-center gap-2 mb-4" role="search">
+  <label class="sr-only" for="search-q">Search people and groups</label>
+  <input type="search" id="search-q" name="q" class="form-input" maxlength="50" value="{{ q }}" placeholder="Name, neighborhood, city or group">
+  <input type="hidden" name="type" value="{{ kind }}">
+  <button type="submit" class="btn btn-primary">Search ↗</button>
+</form>
+
+{% if not q %}
+  <div class="card card-white"><div class="empty-state"><p>Type a name, neighborhood or city to find people, or a group name.</p></div></div>
+{% elif too_short %}
+  <div class="card card-yellow"><p class="mb-0">Please type at least 2 characters.</p></div>
+{% elif searched %}
+  <div class="flex flex-wrap gap-1 mb-4" role="group" aria-label="What to show">
+    <a class="btn btn-sm{% if kind == 'all' %} btn-primary{% endif %}" href="?q={{ q|urlencode }}&amp;type=all">All</a>
+    <a class="btn btn-sm{% if kind == 'people' %} btn-primary{% endif %}" href="?q={{ q|urlencode }}&amp;type=people">People ({{ people_total }})</a>
+    <a class="btn btn-sm{% if kind == 'groups' %} btn-primary{% endif %}" href="?q={{ q|urlencode }}&amp;type=groups">Groups ({{ groups_total }})</a>
+  </div>
+
+  {% if people_total == 0 and groups_total == 0 %}
+    <div class="card card-white"><div class="empty-state"><p>No one and no group matches “{{ q }}”.</p></div></div>
+  {% endif %}
+
+  {% if kind != 'groups' and people_total %}
+    <div class="card card-white mb-4">
+      <h3>People <span class="text-muted">({{ people_total }})</span></h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Person</th><th>Where</th><th></th></tr></thead>
+          <tbody>
+            {% for p in people %}
+            <tr>
+              <td><a class="table-user" href="{% url 'accounts:user_profile' p.userid %}">
+                {% include 'includes/avatar.html' with user_id=p.userid username=p.username has_avatar=p.has_avatar size='sm' %}
+                <strong>{{ p.username }}</strong></a></td>
+              <td>{% if p.city_name %}{% if p.area_name %}{{ p.area_name }}, {% endif %}{{ p.city_name }}{% else %}<span class="text-muted">-</span>{% endif %}</td>
+              <td>{% if p.is_friend %}<span class="badge badge-success">✓ Friends</span>{% endif %}
+                <a class="btn btn-sm" href="{% url 'accounts:user_profile' p.userid %}">View ↗</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if kind == 'all' and people_total > people|length %}
+        <a class="btn btn-sm mt-2" href="?q={{ q|urlencode }}&amp;type=people">See all {{ people_total }} people ↗</a>
+      {% elif kind == 'people' %}
+        {% include 'includes/pagination.html' with pager=people_pager querystring=querystring %}
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if kind != 'people' and groups_total %}
+    <div class="card card-white">
+      <h3>Groups <span class="text-muted">({{ groups_total }})</span></h3>
+      <div class="card-grid">
+        {% for g in groups %}
+          <div class="card card-white">
+            <h3>{{ g.group_name }} {% if g.is_private %}<span class="badge badge-purple">Private</span>{% endif %}</h3>
+            <p class="group-desc">{{ g.description|truncatechars:120 }}</p>
+            <p class="text-muted">👥 {{ g.member_count }} member{{ g.member_count|pluralize }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <a class="btn btn-sm btn-primary" href="{% url 'groups:detail' g.group_id %}">View ↗</a>
+              {% if g.my_role == 'admin' %}<span class="badge badge-primary">Admin</span>{% elif g.my_role %}<span class="badge badge-success">✓ Member</span>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      {% if kind == 'all' and groups_total > groups|length %}
+        <a class="btn btn-sm mt-2" href="?q={{ q|urlencode }}&amp;type=groups">See all {{ groups_total }} groups ↗</a>
+      {% elif kind == 'groups' %}
+        {% include 'includes/pagination.html' with pager=groups_pager querystring=querystring %}
+      {% endif %}
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

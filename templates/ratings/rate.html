@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Rate {{ person.username }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>{% if editing %}Edit your rating{% else %}Rate {{ person.username }}{% endif %}</h1></div>
+<div class="auth-container">
+  <div class="card card-white">
+    <p class="text-muted">You are rating <strong>{{ person.username }}</strong>. You can change or remove your rating later.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form_errors.html' %}
+      <div class="form-group">
+        <span class="form-label" id="rating-label">{{ form.rating.label }}</span>
+        <div class="chip-group" role="radiogroup" aria-labelledby="rating-label">
+          {% for option in form.rating %}
+            <label class="chip">
+              <input type="radio" name="{{ option.data.name }}" value="{{ option.data.value }}"{% if option.data.selected %} checked{% endif %}>
+              <span>{{ option.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        {% for error in form.rating.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      </div>
+      {% include 'includes/form_field.html' with field=form.comments %}
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Save rating ↗</button>
+        <a class="btn" href="{% url 'accounts:user_profile' person.userid %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -12,10 +12,11 @@ from psycopg2 import errors as pg_errors
 from apps.accounts import auth, matching, otp, repository, tokens
 from apps.accounts.forms import (ChangePasswordForm, EditProfileForm, ForgotPasswordForm,
                                  LoginForm, NewPasswordForm, OtpForm, SignupForm)
+from apps.ratings import repository as ratings_repository
 from apps.social import repository as social_repository
 from apps.core.decorators import login_required_custom, rate_limited
-from apps.core.components import SESSION_FINGERPRINT_KEY
-from apps.core.utils import parse_page, querystring_without_page
+from apps.core.components import REVIEWS_PER_PAGE, SESSION_FINGERPRINT_KEY
+from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
 from apps.core.ratelimit import RateLimiter, get_client_ip
 from apps.core.services import services
 
@@ -324,6 +325,10 @@ def profile(request, user_id=None):
         is_me = user_id == me['userid']
         shared = [] if is_me else repository.get_shared_interest_names(me['userid'], user_id)
         relation, request_id = ('self', None) if is_me else social_repository.get_relationship(me['userid'], user_id)
+        review_pager = paginate(ratings_repository.count_reviews(user_id), parse_page(request), REVIEWS_PER_PAGE)
+        reviews = ratings_repository.list_reviews(user_id, review_pager.per_page, review_pager.offset)
+        my_rating = None if is_me else ratings_repository.get_my_rating(me['userid'], user_id)
+        can_rate = (not is_me) and ratings_repository.rating_blocker(me['userid'], user_id, local_now()) is None
     except Http404:
         raise
     except Exception:
@@ -333,6 +338,8 @@ def profile(request, user_id=None):
     return render(request, 'accounts/profile.html', {
         'p': data, 'interests': interests, 'shared': shared, 'is_me': is_me,
         'relation': relation, 'request_id': request_id, 'next_url': request.get_full_path(),
+        'reviews': reviews, 'review_pager': review_pager, 'my_rating': my_rating, 'can_rate': can_rate,
+        'querystring': querystring_without_page(request),
     })
 
 

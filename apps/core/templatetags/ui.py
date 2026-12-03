@@ -12,3 +12,13 @@ def avatar_color(user_id):
         return _COLORS[int(user_id) % len(_COLORS)]
     except (TypeError, ValueError):
         return _COLORS[0]
+
+
+@register.filter
+def stars(value):
+    """4 -> '★★★★☆' (a rating out of 5)."""
+    try:
+        n = max(0, min(5, int(value)))
+    except (TypeError, ValueError):
+        n = 0
+    return '★' * n + '☆' * (5 - n)

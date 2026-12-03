@@ -88,3 +88,18 @@ EVENT_ATTENDEES_SHOWN = 24   # people listed on an event page
 GROUP_EVENTS_SHOWN = 5       # upcoming events listed on a group page
 EVENT_CREATE_RATE_MAX = 5    # events a person may create ...
 EVENT_CREATE_RATE_WINDOW = 600  # ... per this many seconds
+
+# --- Ratings ----------------------------------------------------------------
+REVIEWS_PER_PAGE = 10
+RATING_COMMENT_MAX = 500
+RATING_RATE_MAX = 20         # ratings a person may save ...
+RATING_RATE_WINDOW = 3600    # ... per this many seconds
+
+# --- Search -----------------------------------------------------------------
+SEARCH_MIN_LENGTH = 2
+SEARCH_MAX_LENGTH = 50
+SEARCH_PEOPLE_PER_PAGE = 12
+SEARCH_GROUPS_PER_PAGE = 9
+SEARCH_PREVIEW = 6           # results per kind on the "All" tab
+SEARCH_RATE_MAX = 30         # searches allowed ...
+SEARCH_RATE_WINDOW = 60      # ... per this many seconds

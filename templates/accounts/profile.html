@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static ui %}
 {% block title %}{{ p.username }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
 
@@ -19,6 +19,7 @@
       <a class="btn btn-primary btn-sm" href="{% url 'accounts:edit_profile' %}">Edit profile ↗</a>
     {% elif not p.is_restricted %}
       <div class="flex flex-wrap items-center gap-2">
+        {% if can_rate %}<a class="btn btn-sm" href="{% url 'ratings:rate' p.userid %}">{% if my_rating %}Edit your rating{% else %}Rate ★{% endif %}</a>{% endif %}
         {% if relation == 'none' %}
           <form method="post" action="{% url 'social:send_request' p.userid %}">{% csrf_token %}
             <input type="hidden" name="next" value="{{ next_url }}">
@@ -62,5 +63,32 @@
       <p class="form-hint">{% if shared %}You share {{ shared|length }} interest{{ shared|length|pluralize }} (highlighted).{% else %}You share no interests yet.{% endif %}</p>
     {% endif %}
   </div>
+</div>
+
+<div class="card card-white reviews" id="reviews">
+  <h3>Ratings{% if p.rating_count %} <span class="text-muted">({{ p.rating_count }})</span>{% endif %}</h3>
+  {% if my_rating %}
+    <div class="review review-mine">
+      <div class="review-head"><strong>Your rating</strong> <span class="stars" aria-label="{{ my_rating.rating }} out of 5">{{ my_rating.rating|stars }}</span></div>
+      {% if my_rating.comments %}<p class="review-body">{{ my_rating.comments }}</p>{% endif %}
+      <form method="post" action="{% url 'ratings:remove' p.userid %}" data-confirm="Remove your rating of {{ p.username }}?">{% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-danger">Remove my rating</button></form>
+    </div>
+  {% endif %}
+  {% for r in reviews %}
+    <div class="review">
+      <div class="review-head">
+        <a class="table-user" href="{% url 'accounts:user_profile' r.rater_id %}">
+          {% include 'includes/avatar.html' with user_id=r.rater_id username=r.username has_avatar=r.has_avatar size='sm' %}
+          <strong>{{ r.username }}</strong></a>
+        <span class="stars" aria-label="{{ r.rating }} out of 5">{{ r.rating|stars }}</span>
+        <span class="text-muted">{{ r.created_at|date:"M j, Y" }}</span>
+      </div>
+      {% if r.comments %}<p class="review-body">{{ r.comments }}</p>{% endif %}
+    </div>
+  {% empty %}
+    <p class="text-muted">No ratings yet.</p>
+  {% endfor %}
+  {% include 'includes/pagination.html' with pager=review_pager querystring=querystring %}
 </div>
 {% endblock %}

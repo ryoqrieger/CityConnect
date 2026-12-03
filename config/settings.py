@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'apps.social',
     'apps.mail',
     'apps.notifications',
+    'apps.ratings',
     'apps.groups',
     'apps.events',
     'apps.adminpanel',
