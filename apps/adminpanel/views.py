@@ -7,9 +7,10 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
 from apps.accounts.auth import safe_next_url
-from apps.adminpanel import moderation, repository
+from apps.adminpanel import activity, moderation, repository
 from apps.core.components import (ADMIN_ACTION_RATE_MAX, ADMIN_ACTION_RATE_WINDOW, ADMIN_REASON_MAX,
-                                  ADMIN_ROWS_PER_PAGE, ADMIN_SEARCH_MAX, ADMIN_USERS_PER_PAGE)
+                                  ADMIN_RECENT_SHOWN, ADMIN_ROWS_PER_PAGE, ADMIN_SEARCH_MAX,
+                                  ADMIN_USERS_PER_PAGE)
 from apps.core.decorators import admin_required
 from apps.core.ratelimit import hit_fixed_window
 from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
@@ -50,12 +51,13 @@ def dashboard(request):
     try:
         stats = repository.get_stats(today)
         signups = repository.signups_per_day(today)
+        recent = activity.list_log('', 'all', ADMIN_RECENT_SHOWN, 0)
     except Exception:
         logger.exception('Could not load the admin dashboard')
         messages.error(request, GENERIC_ERROR)
-        stats, signups = None, []
+        stats, signups, recent = None, [], []
     return render(request, 'adminpanel/dashboard.html', {
-        'section': 'dashboard', 'stats': stats, 'signups': signups,
+        'section': 'dashboard', 'stats': stats, 'signups': signups, 'recent': recent,
         'signups_max': max([s['signups'] for s in signups] or [1]) or 1,
     })
 
@@ -111,6 +113,8 @@ def user_action(request, user_id, action):
             else:
                 if outcome == 'done':
                     logger.info('Admin %s: %s on user %s', me, action, user_id)
+                    activity.record(me, request.current_user['username'], activity.USER_ACTION_NAMES[action],
+                                    'user', user_id, target['username'])
                     messages.success(request, success.format(name=target['username']))
                 elif outcome == 'unchanged':
                     messages.info(request, 'Nothing to change: it was already like that.')
@@ -184,7 +188,16 @@ def _describe(kind, obj):
              ('Comment', obj['comments'] or '–')])
 
 
-def _delete_flow(request, kind, obj, remove):
+def _log_label(kind, target_id, label):
+    """How the removed item is named in the activity log."""
+    if kind in ('posts', 'comments'):
+        return f'{kind[:-1].capitalize()} #{target_id} in {label}'
+    if kind == 'ratings':
+        return f'Rating of {label}'
+    return label
+
+
+def _delete_flow(request, kind, obj, remove, target_id):
     """Shared confirm + delete + notify steps for every kind of content."""
     me = request.current_user['userid']
     back = safe_next_url(request, None) or None
@@ -213,6 +226,8 @@ def _delete_flow(request, kind, obj, remove):
                     messages.info(request, 'That was already removed.')
                 else:
                     logger.info('Admin %s deleted a %s: %s', me, kind, removed['label'])
+                    activity.record(me, request.current_user['username'], f'delete_{kind[:-1]}', kind[:-1],
+                                    target_id, _log_label(kind, target_id, removed['label']), reason)
                     notify_many('content_removed', [o for o in removed['owner_ids'] if o != me],
                                 kind=kind[:-1], label=removed['label'], group_id=removed.get('group_id'),
                                 ratee_id=removed.get('ratee_id'), reason=reason)
@@ -239,7 +254,7 @@ def content_delete(request, kind, pk):
         return redirect(f'adminpanel:{kind}')
     if obj is None:
         raise Http404('Gone')
-    return _delete_flow(request, kind, obj, lambda: delete(pk))
+    return _delete_flow(request, kind, obj, lambda: delete(pk), pk)
 
 
 @require_http_methods(['GET', 'POST'])
@@ -253,4 +268,25 @@ def rating_delete(request, rater_id, ratee_id):
         return redirect('adminpanel:ratings')
     if obj is None:
         raise Http404('Gone')
-    return _delete_flow(request, 'ratings', obj, lambda: moderation.delete_rating(rater_id, ratee_id))
+    return _delete_flow(request, 'ratings', obj, lambda: moderation.delete_rating(rater_id, ratee_id), ratee_id)
+
+
+@require_safe
+@admin_required
+def activity_log(request):
+    q = request.GET.get('q', '').strip()[:ADMIN_SEARCH_MAX]
+    flt = request.GET.get('filter', 'all')
+    if flt not in activity.TARGET_TYPES:
+        flt = 'all'
+    try:
+        pager = paginate(activity.count_log(q, flt), parse_page(request), ADMIN_ROWS_PER_PAGE)
+        rows = activity.list_log(q, flt, pager.per_page, pager.offset)
+    except Exception:
+        logger.exception('Could not load the admin activity log')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('adminpanel:dashboard')
+    return render(request, 'adminpanel/activity.html', {
+        'section': 'activity', 'title': 'Activity', 'placeholder': 'Search admin, item or reason',
+        'rows': rows, 'pager': pager, 'q': q, 'filter': flt, 'filters': activity.TARGET_TYPES,
+        'querystring': querystring_without_page(request),
+    })

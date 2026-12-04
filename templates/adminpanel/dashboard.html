@@ -24,7 +24,7 @@
   <div class="card card-white stat-card"><p class="stat-number">{{ stats.friendships }}</p><p class="stat-label">Friendships</p></div>
 </div>
 
-<div class="card card-white">
+<div class="card card-white mb-4">
   <h3>Sign-ups in the last {{ signups|length }} days</h3>
   <table class="data-table signup-table">
     <thead><tr><th>Day</th><th>Sign-ups</th><th><span class="sr-only">Bar</span></th></tr></thead>
@@ -38,6 +38,22 @@
       {% endfor %}
     </tbody>
   </table>
+</div>
+
+<div class="card card-white">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h3>Recent admin activity</h3>
+    <a class="btn btn-sm" href="{% url 'adminpanel:activity' %}">See all ↗</a>
+  </div>
+  {% if recent %}
+  <ul class="activity-list">
+    {% for r in recent %}
+    <li><strong>{{ r.admin_name }}</strong> · {{ r.label }}: {{ r.target_label|default:"–" }} <span class="text-muted">· {{ r.created_at|timesince }} ago</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="text-muted mb-0">Nothing yet. Restricting a user or deleting content will show up here.</p>
+  {% endif %}
 </div>
 {% else %}
   <div class="empty-state"><p>The numbers could not be loaded right now.</p></div>

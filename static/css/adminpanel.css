@@ -44,3 +44,13 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Recent activity on the dashboard */
+.activity-list {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
+.activity-list li {
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}

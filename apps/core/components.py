@@ -113,3 +113,4 @@ ADMIN_ACTION_RATE_WINDOW = 60  # ... per this many seconds
 ADMIN_ROWS_PER_PAGE = 20       # rows on each moderation list
 ADMIN_REASON_MAX = 200         # characters of the optional reason an admin can give
 ADMIN_EXCERPT = 140            # characters of a post / comment / rating comment shown in a list
+ADMIN_RECENT_SHOWN = 5          # entries of the activity log shown on the admin dashboard

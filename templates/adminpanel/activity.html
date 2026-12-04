@@ -1,0 +1,14 @@
+{% extends 'adminpanel/_content_list.html' %}
+{% block title %}Admin · Activity{% endblock %}
+{% block count %}{{ pager.total }} entr{{ pager.total|pluralize:"y,ies" }}{% endblock %}
+{% block head_action %}{% endblock %}
+{% block head %}<th>When</th><th>Admin</th><th>Action</th><th>Item</th><th>Details</th>{% endblock %}
+{% block rows %}{% for r in rows %}
+<tr>
+  <td>{{ r.created_at|date:"M j, Y g:i A" }}</td>
+  <td><strong>{{ r.admin_name }}</strong></td>
+  <td><span class="badge{% if r.action|slice:':6' == 'delete' %} badge-danger{% elif r.action == 'restrict_user' %} badge-danger{% elif r.action == 'make_admin' %} badge-purple{% endif %}">{{ r.label }}</span></td>
+  <td class="excerpt">{{ r.target_label|default:"–" }}</td>
+  <td class="excerpt">{{ r.details|default:"–" }}</td>
+</tr>
+{% endfor %}{% endblock %}

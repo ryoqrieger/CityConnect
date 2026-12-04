@@ -26,11 +26,11 @@
 </div>
 
 <div class="card card-white">
-  <p class="text-muted mb-0">{{ pager.total }} {{ title|lower }}</p>
+  <p class="text-muted mb-0">{% block count %}{{ pager.total }} {{ title|lower }}{% endblock %}</p>
   {% if rows %}
   <div class="table-wrap">
     <table class="data-table">
-      <thead><tr>{% block head %}{% endblock %}<th>Action</th></tr></thead>
+      <thead><tr>{% block head %}{% endblock %}{% block head_action %}<th>Action</th>{% endblock %}</tr></thead>
       <tbody>{% block rows %}{% endblock %}</tbody>
     </table>
   </div>

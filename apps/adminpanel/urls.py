@@ -14,5 +14,6 @@ urlpatterns = [
     path('comments/', views.content_list, {'kind': 'comments'}, name='comments'),
     path('ratings/', views.content_list, {'kind': 'ratings'}, name='ratings'),
     path('ratings/<int:rater_id>/<int:ratee_id>/delete/', views.rating_delete, name='rating_delete'),
+    path('activity/', views.activity_log, name='activity'),
     path('<slug:kind>/<int:pk>/delete/', views.content_delete, name='content_delete'),
 ]
