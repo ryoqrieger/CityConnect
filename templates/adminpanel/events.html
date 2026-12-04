@@ -1,0 +1,12 @@
+{% extends 'adminpanel/_content_list.html' %}
+{% block head %}<th>Event</th><th>Group</th><th>When</th><th>Going</th><th>Created by</th>{% endblock %}
+{% block rows %}{% for r in rows %}
+<tr>
+  <td><a href="{% url 'events:detail' r.event_id %}"><strong>{{ r.event_name }}</strong></a></td>
+  <td><a href="{% url 'groups:detail' r.group_id %}">{{ r.group_name }}</a></td>
+  <td>{{ r.event_date|date:"M j, Y" }} · {{ r.event_time|time:"g:i A" }}</td>
+  <td>{{ r.going }}{% if r.capacity %} / {{ r.capacity }}{% endif %}</td>
+  <td>{{ r.creator }}</td>
+  <td><a class="btn btn-sm btn-danger" href="{% url 'adminpanel:content_delete' 'events' r.event_id %}?next={{ next_url|urlencode }}">Delete</a></td>
+</tr>
+{% endfor %}{% endblock %}

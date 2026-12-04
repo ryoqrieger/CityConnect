@@ -1,0 +1,13 @@
+{% extends 'adminpanel/_content_list.html' %}
+{% load ui %}
+{% block head %}<th>From</th><th>About</th><th>Stars</th><th>Comment</th><th>Date</th>{% endblock %}
+{% block rows %}{% for r in rows %}
+<tr>
+  <td><a href="{% url 'accounts:user_profile' r.rater_id %}"><strong>{{ r.rater }}</strong></a></td>
+  <td><a href="{% url 'accounts:user_profile' r.ratee_id %}"><strong>{{ r.ratee }}</strong></a></td>
+  <td><span aria-label="{{ r.rating }} out of 5">{{ r.rating|stars }}</span></td>
+  <td class="excerpt">{{ r.excerpt|default:"–" }}{% if r.cut %}…{% endif %}</td>
+  <td>{{ r.created_at|date:"M j, Y" }}</td>
+  <td><a class="btn btn-sm btn-danger" href="{% url 'adminpanel:rating_delete' r.rater_id r.ratee_id %}?next={{ next_url|urlencode }}">Remove</a></td>
+</tr>
+{% endfor %}{% endblock %}

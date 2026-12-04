@@ -2,4 +2,9 @@
 <div class="flex flex-wrap gap-1 mb-4" role="group" aria-label="Admin sections">
   <a class="btn btn-sm{% if section == 'dashboard' %} btn-primary{% endif %}" href="{% url 'adminpanel:dashboard' %}">Dashboard</a>
   <a class="btn btn-sm{% if section == 'users' %} btn-primary{% endif %}" href="{% url 'adminpanel:users' %}">Users</a>
+  <a class="btn btn-sm{% if section == 'groups' %} btn-primary{% endif %}" href="{% url 'adminpanel:groups' %}">Groups</a>
+  <a class="btn btn-sm{% if section == 'events' %} btn-primary{% endif %}" href="{% url 'adminpanel:events' %}">Events</a>
+  <a class="btn btn-sm{% if section == 'posts' %} btn-primary{% endif %}" href="{% url 'adminpanel:posts' %}">Posts</a>
+  <a class="btn btn-sm{% if section == 'comments' %} btn-primary{% endif %}" href="{% url 'adminpanel:comments' %}">Comments</a>
+  <a class="btn btn-sm{% if section == 'ratings' %} btn-primary{% endif %}" href="{% url 'adminpanel:ratings' %}">Ratings</a>
 </div>

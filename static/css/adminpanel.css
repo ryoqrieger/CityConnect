@@ -23,3 +23,24 @@
 .signup-table td:last-child {
   width: 50%;
 }
+
+/* Long text in moderation lists wraps instead of stretching the table */
+.excerpt {
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+/* Facts shown on a delete confirmation page */
+.confirm-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+.confirm-facts dt {
+  font-weight: 700;
+}
+.confirm-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

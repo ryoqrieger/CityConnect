@@ -1,0 +1,16 @@
+{% extends 'adminpanel/_content_list.html' %}
+{% block head %}<th>Author</th><th>Comment</th><th>Group</th><th>Posted</th>{% endblock %}
+{% block rows %}{% for r in rows %}
+<tr>
+  <td>
+    <a class="table-user" href="{% url 'accounts:user_profile' r.userid %}">
+      {% include 'includes/avatar.html' with user_id=r.userid username=r.username has_avatar=r.has_avatar size='sm' %}
+      <strong>{{ r.username }}</strong>
+    </a>
+  </td>
+  <td class="excerpt">{{ r.excerpt }}{% if r.cut %}…{% endif %}</td>
+  <td><a href="{% url 'groups:detail' r.group_id %}">{{ r.group_name }}</a></td>
+  <td>{{ r.comment_time|date:"M j, Y g:i A" }}</td>
+  <td><a class="btn btn-sm btn-danger" href="{% url 'adminpanel:content_delete' 'comments' r.comment_id %}?next={{ next_url|urlencode }}">Delete</a></td>
+</tr>
+{% endfor %}{% endblock %}

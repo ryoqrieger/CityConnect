@@ -1,0 +1,11 @@
+{% extends 'adminpanel/_content_list.html' %}
+{% block head %}<th>Group</th><th>Created by</th><th>Members</th><th>Posts</th><th>Events</th><th>Created</th>{% endblock %}
+{% block rows %}{% for r in rows %}
+<tr>
+  <td><a href="{% url 'groups:detail' r.group_id %}"><strong>{{ r.group_name }}</strong></a>{% if r.is_private %} <span class="badge badge-purple">Private</span>{% endif %}</td>
+  <td>{{ r.creator|default:"–" }}</td>
+  <td>{{ r.members }}</td><td>{{ r.posts }}</td><td>{{ r.events }}</td>
+  <td>{{ r.created_at|date:"M j, Y" }}</td>
+  <td><a class="btn btn-sm btn-danger" href="{% url 'adminpanel:content_delete' 'groups' r.group_id %}?next={{ next_url|urlencode }}">Delete</a></td>
+</tr>
+{% endfor %}{% endblock %}

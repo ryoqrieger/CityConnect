@@ -76,7 +76,7 @@ GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds
 
 # --- Notifications ----------------------------------------------------------
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
-NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created')
+NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------
@@ -110,3 +110,6 @@ ADMIN_NEW_DAYS = 7             # "new" users and the sign-up chart look back thi
 ADMIN_SEARCH_MAX = 50
 ADMIN_ACTION_RATE_MAX = 30     # admin actions allowed ...
 ADMIN_ACTION_RATE_WINDOW = 60  # ... per this many seconds
+ADMIN_ROWS_PER_PAGE = 20       # rows on each moderation list
+ADMIN_REASON_MAX = 200         # characters of the optional reason an admin can give
+ADMIN_EXCERPT = 140            # characters of a post / comment / rating comment shown in a list

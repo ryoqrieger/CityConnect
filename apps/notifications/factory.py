@@ -73,6 +73,33 @@ class EventCreatedCreator(NotificationCreator):
                            reverse('events:detail', args=[details['event_id']]))
 
 
+class ContentRemovedCreator(NotificationCreator):
+    """Tells a person that an administrator removed something of theirs."""
+    notif_type = 'content_removed'
+
+    def create(self, recipient_id, **details):
+        kind, label = details['kind'], details['label']
+        if kind == 'group':
+            text, url = f'An administrator deleted your group "{label}".', reverse('groups:list')
+        elif kind == 'event':
+            text, url = f'An administrator deleted your event "{label}".', reverse('events:list')
+        elif kind == 'post':
+            text = f'An administrator removed your post in "{label}".'
+            url = reverse('groups:detail', args=[details['group_id']])
+        elif kind == 'comment':
+            text = f'An administrator removed your comment in "{label}".'
+            url = reverse('groups:detail', args=[details['group_id']])
+        elif kind == 'rating':
+            text = f'An administrator removed your rating of {label}.'
+            url = reverse('accounts:user_profile', args=[details['ratee_id']])
+        else:
+            raise KeyError(kind)
+        reason = (details.get('reason') or '').strip()
+        if reason:
+            text += f' Reason: {reason}'
+        return self._build(recipient_id, text, url)
+
+
 class UnknownNotificationType(ValueError):
     pass
 
@@ -101,3 +128,4 @@ notification_factory.register(FriendRequestCreator())
 notification_factory.register(RequestAcceptedCreator())
 notification_factory.register(NewMailCreator())
 notification_factory.register(EventCreatedCreator())
+notification_factory.register(ContentRemovedCreator())

@@ -15,12 +15,12 @@
   <a class="card card-orange stat-card clickable" href="{% url 'adminpanel:users' %}?filter=restricted"><p class="stat-number">{{ stats.restricted }}</p><p class="stat-label">Restricted</p></a>
   <a class="card card-purple stat-card clickable" href="{% url 'adminpanel:users' %}?filter=admins"><p class="stat-number">{{ stats.admins }}</p><p class="stat-label">Admins</p></a>
   <a class="card card-green stat-card clickable" href="{% url 'adminpanel:users' %}?filter=new"><p class="stat-number">{{ stats.new_users }}</p><p class="stat-label">New this week</p></a>
-  <div class="card card-white stat-card"><p class="stat-number">{{ stats.groups }}</p><p class="stat-label">Groups</p></div>
-  <div class="card card-white stat-card"><p class="stat-number">{{ stats.events }}</p><p class="stat-label">Events ({{ stats.upcoming_events }} upcoming)</p></div>
-  <div class="card card-white stat-card"><p class="stat-number">{{ stats.posts }}</p><p class="stat-label">Group posts</p></div>
-  <div class="card card-white stat-card"><p class="stat-number">{{ stats.comments }}</p><p class="stat-label">Comments</p></div>
+  <a class="card card-white stat-card clickable" href="{% url 'adminpanel:groups' %}"><p class="stat-number">{{ stats.groups }}</p><p class="stat-label">Groups</p></a>
+  <a class="card card-white stat-card clickable" href="{% url 'adminpanel:events' %}"><p class="stat-number">{{ stats.events }}</p><p class="stat-label">Events ({{ stats.upcoming_events }} upcoming)</p></a>
+  <a class="card card-white stat-card clickable" href="{% url 'adminpanel:posts' %}"><p class="stat-number">{{ stats.posts }}</p><p class="stat-label">Group posts</p></a>
+  <a class="card card-white stat-card clickable" href="{% url 'adminpanel:comments' %}"><p class="stat-number">{{ stats.comments }}</p><p class="stat-label">Comments</p></a>
   <div class="card card-white stat-card"><p class="stat-number">{{ stats.mail }}</p><p class="stat-label">Mail sent</p></div>
-  <div class="card card-white stat-card"><p class="stat-number">{{ stats.ratings }}</p><p class="stat-label">Ratings</p></div>
+  <a class="card card-white stat-card clickable" href="{% url 'adminpanel:ratings' %}"><p class="stat-number">{{ stats.ratings }}</p><p class="stat-label">Ratings</p></a>
   <div class="card card-white stat-card"><p class="stat-number">{{ stats.friendships }}</p><p class="stat-label">Friendships</p></div>
 </div>
 

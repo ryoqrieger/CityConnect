@@ -24,7 +24,7 @@
       <li class="notif-item{% if not n.is_read %} notif-unread{% endif %}">
         <form method="post" action="{% url 'notifications:open' n.notification_id %}" class="notif-main">{% csrf_token %}
           <button type="submit" class="notif-link">
-            <span class="badge notif-type">{% if n.notif_type == 'friend_request' %}Friend request{% elif n.notif_type == 'request_accepted' %}Friend{% elif n.notif_type == 'new_mail' %}Mail{% elif n.notif_type == 'event_created' %}Event{% else %}Update{% endif %}</span>
+            <span class="badge notif-type">{% if n.notif_type == 'friend_request' %}Friend request{% elif n.notif_type == 'request_accepted' %}Friend{% elif n.notif_type == 'new_mail' %}Mail{% elif n.notif_type == 'event_created' %}Event{% elif n.notif_type == 'content_removed' %}Removed{% else %}Update{% endif %}</span>
             <span class="notif-text">{{ n.message }}</span>
             <span class="notif-time">{{ n.created_at|timesince }} ago</span>
           </button>

@@ -10,7 +10,7 @@
 -- ============================================================
 
 DROP TABLE IF EXISTS
-    notification, user_rating, event_participation, event,
+    admin_log, notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
@@ -225,10 +225,26 @@ CREATE TABLE notification (
     notification_id SERIAL PRIMARY KEY,
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
-                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created')),
+                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX notification_recipient_idx ON notification (recipient_id, is_read, created_at DESC);
+
+-- ------------------------------------------------------------
+-- Admin activity log (who did what in the admin panel)
+-- ------------------------------------------------------------
+CREATE TABLE admin_log (
+    log_id       SERIAL PRIMARY KEY,
+    admin_id     INT REFERENCES users(userid) ON DELETE SET NULL,
+    admin_name   VARCHAR(50)  NOT NULL,                  -- kept even if the account is deleted later
+    action       VARCHAR(40)  NOT NULL,
+    target_type  VARCHAR(20)  NOT NULL,
+    target_id    INT,
+    target_label VARCHAR(150) NOT NULL DEFAULT '',
+    details      VARCHAR(250) NOT NULL DEFAULT '',
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX admin_log_created_idx ON admin_log (created_at DESC, log_id DESC);

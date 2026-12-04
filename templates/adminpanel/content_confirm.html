@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Confirm{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}"><link rel="stylesheet" href="{% static 'css/adminpanel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="card card-white">
+    <h1>{{ heading }}</h1>
+    <p>{{ consequence }}</p>
+    <dl class="confirm-facts">
+      {% for label, value in lines %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+    </dl>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      {% if needs_name %}
+      <div class="form-group">
+        <label class="form-label" for="confirm-name">Type the group name to confirm</label>
+        <input type="text" id="confirm-name" name="confirm_name" class="form-input" autocomplete="off" required>
+      </div>
+      {% endif %}
+      <div class="form-group">
+        <label class="form-label" for="reason">Reason (optional, sent to the owner)</label>
+        <input type="text" id="reason" name="reason" class="form-input" maxlength="{{ reason_max }}" autocomplete="off">
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-danger">Delete for good</button>
+        <a class="btn" href="{{ cancel_url }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

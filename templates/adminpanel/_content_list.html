@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Admin · {{ title }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/adminpanel.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Admin panel</h1>
+</div>
+{% include 'adminpanel/_tabs.html' %}
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+  {% if filters %}
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Filter {{ title }}">
+    {% for f in filters %}
+      <a class="btn btn-sm{% if filter == f %} btn-primary{% endif %}" href="?filter={{ f }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ f|capfirst }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form method="get" class="flex items-center gap-1">
+    {% if filters %}<input type="hidden" name="filter" value="{{ filter }}">{% endif %}
+    <label class="sr-only" for="content-q">{{ placeholder }}</label>
+    <input type="search" id="content-q" name="q" class="form-input" value="{{ q }}" maxlength="50" placeholder="{{ placeholder }}">
+    <button type="submit" class="btn btn-sm">Search</button>
+  </form>
+</div>
+
+<div class="card card-white">
+  <p class="text-muted mb-0">{{ pager.total }} {{ title|lower }}</p>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr>{% block head %}{% endblock %}<th>Action</th></tr></thead>
+      <tbody>{% block rows %}{% endblock %}</tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+  {% else %}
+    <div class="empty-state"><p>Nothing matches.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
