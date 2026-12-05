@@ -99,3 +99,69 @@ class DBTestCase(TestCase):
         super().setUp()
         reset_database()
         cache.clear()
+
+
+# --- Groups ---------------------------------------------------------------------
+def make_group(name, *, private=False, creator=None, admins=(), members=(), interests=(), description='d'):
+    """Insert a group. `admins` / `members` are users; the creator (if any) is also made an admin."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO grouptable (group_name, description, created_by, is_private)
+                       VALUES (%s, %s, %s, %s) RETURNING group_id""",
+                    (name, description, creator['userid'] if creator else None, private))
+        group_id = cur.fetchone()['group_id']
+        admin_ids = [u['userid'] for u in ([creator] if creator else [])] + [u['userid'] for u in admins]
+        for user_id in dict.fromkeys(admin_ids):
+            cur.execute("INSERT INTO user_group (userid, group_id, role) VALUES (%s, %s, 'admin')", (user_id, group_id))
+        for user in members:
+            cur.execute("INSERT INTO user_group (userid, group_id, role) VALUES (%s, %s, 'member') "
+                        "ON CONFLICT DO NOTHING", (user['userid'], group_id))
+        for interest_id in interests:
+            cur.execute('INSERT INTO group_interest (group_id, interest_id) VALUES (%s, %s)', (group_id, interest_id))
+    return group_id
+
+
+def role_in(user, group_id):
+    row = one('SELECT role FROM user_group WHERE userid = %s AND group_id = %s', user['userid'], group_id)
+    return row['role'] if row else None
+
+
+def make_post(group_id, user, content='a post'):
+    with db_cursor(commit=True) as cur:
+        cur.execute('INSERT INTO grouppost (group_id, userid, content) VALUES (%s, %s, %s) RETURNING post_id',
+                    (group_id, user['userid'], content))
+        return cur.fetchone()['post_id']
+
+
+def make_comment(post_id, user, content='a comment'):
+    with db_cursor(commit=True) as cur:
+        cur.execute('INSERT INTO groupcomment (post_id, userid, content) VALUES (%s, %s, %s) RETURNING comment_id',
+                    (post_id, user['userid'], content))
+        return cur.fetchone()['comment_id']
+
+
+def make_mail(sender, receiver, subject='Hello', body='body', **columns):
+    """Insert a mail; `columns` can set is_read, receiver_binned_at, sender_purged and so on."""
+    names = ['sender_id', 'receiver_id', 'subject', 'body'] + list(columns)
+    values = [sender['userid'], receiver['userid'], subject, body] + list(columns.values())
+    with db_cursor(commit=True) as cur:
+        cur.execute(f"INSERT INTO mail ({', '.join(names)}) VALUES ({', '.join(['%s'] * len(names))}) RETURNING mail_id",
+                    values)
+        return cur.fetchone()['mail_id']
+
+
+# --- Events ---------------------------------------------------------------------
+def make_event(group_id, creator, name='Meetup', *, days=3, capacity=None, going=()):
+    """Insert an event `days` days from now (negative = in the past). The creator is marked as going."""
+    from datetime import timedelta
+    from apps.core.utils import local_now
+    when = local_now() + timedelta(days=days)
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO event (event_name, event_description, event_date, event_time, group_id, creator_id,
+                                          capacity)
+                       VALUES (%s, '', %s, '18:30', %s, %s, %s) RETURNING event_id""",
+                    (name, when.date(), group_id, creator['userid'], capacity))
+        event_id = cur.fetchone()['event_id']
+        for user in [creator, *going]:
+            cur.execute('INSERT INTO event_participation (userid, event_id) VALUES (%s, %s) ON CONFLICT DO NOTHING',
+                        (user['userid'], event_id))
+    return event_id
