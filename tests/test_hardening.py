@@ -94,7 +94,7 @@ class ErrorPageTests(DBTestCase):
 
     def test_error_templates_contain_nothing_inline(self):
         for name in ('400', '403', '404', '500'):
-            text = (ROOT / 'templates' / f'{name}.html').read_text()
+            text = (ROOT / 'templates' / f'{name}.html').read_text(encoding='utf-8')
             self.assertNotRegex(text, r'style=|<style|<script(?![^>]*src=)')
 
 
@@ -161,43 +161,43 @@ class SourceSweepTests(SimpleTestCase):
     def test_templates_have_no_inline_style_script_or_handler(self):
         bad = []
         for path in self.files('templates', '.html'):
-            text = re.sub(r'\{#.*?#\}|\{% comment %\}.*?\{% endcomment %\}', '', path.read_text(), flags=re.S)
+            text = re.sub(r'\{#.*?#\}|\{% comment %\}.*?\{% endcomment %\}', '', path.read_text(encoding='utf-8'), flags=re.S)
             if re.search(r'\sstyle\s*=|<style|\son[a-z]+\s*=\s*["\']|javascript:|<script(?![^>]*\ssrc=)', text, re.I):
                 bad.append(path.name)
         self.assertEqual(bad, [])
 
     def test_templates_never_switch_off_escaping(self):
         bad = [p.name for p in self.files('templates', '.html')
-               if re.search(r'\|\s*safe\b|autoescape\s+off|\|\s*safeseq', p.read_text())]
+               if re.search(r'\|\s*safe\b|autoescape\s+off|\|\s*safeseq', p.read_text(encoding='utf-8'))]
         self.assertEqual(bad, [])
         for path in self.files('apps', '.py'):
-            self.assertNotRegex(path.read_text(), r'mark_safe|format_html\(', path.name)
+            self.assertNotRegex(path.read_text(encoding='utf-8'), r'mark_safe|format_html\(', path.name)
 
     def test_every_template_extends_base_or_is_a_fragment(self):
         for path in self.files('templates', '.html'):
             if path.parent.name in ('includes',) or path.name in ('500.html', 'base.html') or path.name.startswith('_'):
                 continue
-            self.assertIn("{% extends", path.read_text()[:200], str(path))
+            self.assertIn("{% extends", path.read_text(encoding='utf-8')[:200], str(path))
 
     def test_css_colours_live_only_in_variables_css(self):
         bad = []
         for path in self.files('static/css', '.css'):
             if path.name == 'variables.css':
                 continue
-            for n, line in enumerate(path.read_text().splitlines(), 1):
+            for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
                 if re.search(r'#[0-9a-fA-F]{3,8}\b', line) or re.search(r'\brgba?\(', line):
                     bad.append(f'{path.name}:{n}')
         self.assertEqual(bad, [])
 
     def test_javascript_does_not_write_html_from_data(self):
         for path in self.files('static/js', '.js'):
-            text = path.read_text()
+            text = path.read_text(encoding='utf-8')
             self.assertNotRegex(text, r'\.innerHTML\s*=\s*[^\'";\s]', path.name)
             self.assertNotRegex(text, r'\beval\(|document\.write|insertAdjacentHTML', path.name)
 
     def test_no_dangerous_python_calls_or_hard_coded_secrets(self):
         for path in self.files('apps', '.py') + self.files('config', '.py'):
-            text = path.read_text()
+            text = path.read_text(encoding='utf-8')
             self.assertNotRegex(text, r'\beval\(|\bexec\(|pickle|shell=True|os\.system', path.name)
             self.assertNotRegex(text, r'(?i)(password|secret_key|api_key|token)\s*=\s*[\'"][^\'"]{6,}[\'"]', path.name)
 
@@ -205,7 +205,7 @@ class SourceSweepTests(SimpleTestCase):
         """No `%` string formatting, `.format()` or `+` joins on a query; f-strings may only insert named constants."""
         allowed = re.compile(r"\{(_?[A-Za-z_]+(\([a-z_, ]*\))?|spec\['[a-z_]+'\]|TABS\[tab\]\[[01]\]|_TAB_CONDITIONS\[tab\])\}")
         for path in self.files('apps', '.py'):
-            text = path.read_text()
+            text = path.read_text(encoding='utf-8')
             for call in re.findall(r'execute\(\s*(f?)("""|\'\'\'|"|\')(.*?)\2\s*[,)]', text, re.S):
                 is_f, _, body = call
                 if is_f:
@@ -215,9 +215,9 @@ class SourceSweepTests(SimpleTestCase):
             self.assertNotRegex(text, r'execute\([^\n]*["\']\s*%\s*[(\w]', path.name)
 
     def test_env_example_lists_every_setting_read_with_decouple(self):
-        settings_text = (ROOT / 'config' / 'settings.py').read_text()
+        settings_text = (ROOT / 'config' / 'settings.py').read_text(encoding='utf-8')
         needed = set(re.findall(r"config\('([A-Z_]+)'", settings_text))
-        example = (ROOT / '.env.example').read_text() if (ROOT / '.env.example').exists() else None
+        example = (ROOT / '.env.example').read_text(encoding='utf-8') if (ROOT / '.env.example').exists() else None
         if example is not None:
             for name in needed:
                 self.assertIn(name + '=', example, name)

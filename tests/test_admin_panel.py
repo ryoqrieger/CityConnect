@@ -156,6 +156,7 @@ class UserActionTests(AdminTestCase):
         self.assertEqual(one('SELECT COUNT(*) AS n FROM users WHERE is_admin')['n'], 1)
         self.assertEqual(sorted(outcomes), ['done', 'last_admin'])
 
+    @mock.patch('apps.adminpanel.views.ADMIN_ACTION_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_actions_are_limited_to_thirty_a_minute(self):
         cache.clear()
         texts = [self.act(self.t, 'restrict' if i % 2 == 0 else 'unrestrict') for i in range(31)]

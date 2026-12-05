@@ -1,6 +1,7 @@
 """Events: creating, joining with limited places, editing, deleting and who sees what."""
 import re
 import threading
+from unittest import mock
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -100,6 +101,7 @@ class AccessAndCreateTests(EventTestCase):
         e = one('SELECT * FROM event')
         self.assertEqual((e['city_code'], e['postal_code'], e['capacity']), (None, None, None))
 
+    @mock.patch('apps.events.views.EVENT_CREATE_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_creating_is_limited_to_five_a_minute(self):
         cache.clear()
         codes = [self.bc.post(f'/events/new/{self.pub}/', form(event_name=f'R{i}')).status_code for i in range(6)]

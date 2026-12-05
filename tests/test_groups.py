@@ -2,6 +2,7 @@
 import re
 import threading
 
+from unittest import mock
 from django.core.cache import cache
 from django.test import Client
 
@@ -247,6 +248,7 @@ class PostsAndCommentsTests(DBTestCase):
         boss.post(f'/groups/post/{post}/delete/')
         self.assertEqual(count('SELECT COUNT(*) AS n FROM grouppost'), 0)
 
+    @mock.patch('apps.groups.views.GROUP_WRITE_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_posting_is_limited_to_ten_a_minute(self):
         cache.clear()
         for i in range(14):

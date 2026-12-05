@@ -1,6 +1,7 @@
 """Search: people and groups, safe matching, limits and what stays hidden."""
 import re
 
+from unittest import mock
 from django.core.cache import cache
 from django.test import Client
 
@@ -80,6 +81,7 @@ class SearchTests(DBTestCase):
         self.assertLessEqual(len(ids(self.get('pager'), 'profile')), 12)
         self.assertEqual(self.client.get('/search/', {'q': 'pager', 'type': 'bogus', 'page': 'x'}).status_code, 200)
 
+    @mock.patch('apps.core.views.SEARCH_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_rate_limit(self):
         cache.clear()
         for _ in range(30):

@@ -1,4 +1,5 @@
 """Ratings: who may rate whom, saving, editing, removing and how they show on the profile."""
+from unittest import mock
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -103,6 +104,7 @@ class RatingTests(DBTestCase):
         self.assertNotIn('<script>alert(1)', html)
         self.assertIn('&lt;script&gt;', html)
 
+    @mock.patch('apps.ratings.views.RATING_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_rating_is_limited_to_twenty_an_hour(self):
         cache.clear()
         codes = [self.rate(str(1 + i % 5)).status_code for i in range(21)]

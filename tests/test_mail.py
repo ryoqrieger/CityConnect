@@ -1,6 +1,7 @@
 """Mail: friends-only email-style messages with Inbox, Sent and Bin."""
 import re
 
+from unittest import mock
 from django.core.cache import cache
 from django.test import Client
 
@@ -123,6 +124,7 @@ class ComposeTests(MailTestCase):
             self.assertEqual(self.send(**over).status_code, 200, over)
         self.assertEqual(one('SELECT COUNT(*) AS n FROM mail')['n'], 0)
 
+    @mock.patch('apps.mail.services.MAIL_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_sending_is_limited_to_ten_a_minute(self):
         cache.clear()
         for i in range(13):
