@@ -5,6 +5,8 @@ Reads the settings the app is running with (your .env, or Vercel's environment v
 reports anything unsafe for a live website. Run it with the Vercel values before every deploy.
 Exit code 1 = at least one FAIL. WARN lines are advice.
 """
+import json
+from pathlib import Path
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -55,7 +57,33 @@ def run_checks(conf):
         f'LOG_LEVEL is {level}; use WARNING or INFO so real errors reach the Vercel logs.')
     add('whitenoise' in conf.STORAGES['staticfiles']['BACKEND'], 'FAIL', 'Static files are served by WhiteNoise.',
         'STORAGES["staticfiles"] must use WhiteNoise so CSS and JS load on Vercel.')
+    results.append(_check_static_files(conf))
     return results
+
+
+def _check_static_files(conf):
+    """The collected static files (staticfiles/) are what Vercel serves, so they must be complete and current."""
+    root = Path(conf.STATIC_ROOT)
+    manifest = root / 'staticfiles.json'
+    if not manifest.exists():
+        return ('FAIL', 'Static files are not collected. Run: python manage.py collectstatic --noinput')
+    try:
+        collected = json.loads(manifest.read_text(encoding='utf-8'))['paths']
+    except (ValueError, KeyError, OSError):
+        return ('FAIL', 'staticfiles/staticfiles.json is unreadable. Run: python manage.py collectstatic --noinput')
+    missing = []
+    for folder in conf.STATICFILES_DIRS:
+        folder = Path(folder)
+        for path in folder.rglob('*'):
+            if path.is_file():
+                name = path.relative_to(folder).as_posix()
+                if name not in collected or not (root / collected[name]).exists():
+                    missing.append(name)
+    if missing:
+        shown = ', '.join(sorted(missing)[:5])
+        return ('FAIL', f'{len(missing)} static file(s) are not collected yet ({shown}). '
+                        'Run: python manage.py collectstatic --noinput')
+    return ('OK', f'All {len(collected)} static files are collected.')
 
 
 class Command(BaseCommand):

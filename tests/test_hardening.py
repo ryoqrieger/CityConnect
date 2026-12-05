@@ -98,8 +98,23 @@ class ErrorPageTests(DBTestCase):
             self.assertNotRegex(text, r'style=|<style|<script(?![^>]*src=)')
 
 
+def make_static(tmp, collected=True):
+    """A tiny fake static folder + collectstatic output, so the static-files check can be tested."""
+    import json
+    src, out = Path(tmp) / 'static', Path(tmp) / 'staticfiles'
+    (src / 'css').mkdir(parents=True)
+    (out / 'css').mkdir(parents=True)
+    (src / 'css' / 'a.css').write_text('body{}')
+    if collected:
+        (out / 'css' / 'a.1234.css').write_text('body{}')
+        (out / 'staticfiles.json').write_text(json.dumps({'paths': {'css/a.css': 'css/a.1234.css'}, 'version': '1.1'}))
+    return src, out
+
+
 def good_settings(**over):
-    base = dict(DEBUG=False, SECRET_KEY='q9XzL2mV7pR4tY8wB3nC6hJ1dF5gK0sA' * 2 + 'e7U', ALLOWED_HOSTS=['cityconnect.vercel.app'],
+    import tempfile
+    src, out = make_static(tempfile.mkdtemp())
+    base = dict(STATIC_ROOT=out, STATICFILES_DIRS=[src], DEBUG=False, SECRET_KEY='q9XzL2mV7pR4tY8wB3nC6hJ1dF5gK0sA' * 2 + 'e7U', ALLOWED_HOSTS=['cityconnect.vercel.app'],
                 CSRF_TRUSTED_ORIGINS=['https://cityconnect.vercel.app'], SESSION_COOKIE_SECURE=True,
                 CSRF_COOKIE_SECURE=True, SECURE_HSTS_SECONDS=31536000,
                 DATABASE_URL='postgresql://u:p@ep-x.neon.tech/neondb?sslmode=require',
@@ -127,6 +142,20 @@ class CheckDeployTests(SimpleTestCase):
         for key, value in bad.items():
             self.assertIn('FAIL', levels(good_settings(**{key.strip(): value})), key)
 
+    def test_static_files_must_be_collected_and_current(self):
+        import tempfile
+        src, out = make_static(tempfile.mkdtemp(), collected=False)
+        bad = good_settings(STATIC_ROOT=out, STATICFILES_DIRS=[src])
+        self.assertIn('collectstatic', [m for lvl, m in run_checks(bad) if lvl == 'FAIL'][0])
+        src, out = make_static(tempfile.mkdtemp())
+        (src / 'css' / 'new.css').write_text('p{}')
+        stale = [m for lvl, m in run_checks(good_settings(STATIC_ROOT=out, STATICFILES_DIRS=[src])) if lvl == 'FAIL']
+        self.assertEqual(len(stale), 1)
+        self.assertIn('css/new.css', stale[0])
+        (out / 'css' / 'a.1234.css').unlink()
+        gone = [m for lvl, m in run_checks(good_settings(STATIC_ROOT=out, STATICFILES_DIRS=[src])) if lvl == 'FAIL']
+        self.assertIn('2 static file(s)', gone[0])
+
     def test_advice_only_items_are_warnings(self):
         self.assertEqual(levels(good_settings(SECURE_HSTS_SECONDS=0)).count('WARN'), 1)
         self.assertNotIn('FAIL', levels(good_settings(LOGGING={'root': {'level': 'CRITICAL'}})))
@@ -146,9 +175,12 @@ class CheckDeployTests(SimpleTestCase):
                        STORAGES={'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
                                  'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'}})
     def test_the_command_passes_for_good_settings(self):
+        import tempfile
         from io import StringIO
+        src, root = make_static(tempfile.mkdtemp())
         out = StringIO()
-        call_command('check_deploy', stdout=out)
+        with override_settings(STATIC_ROOT=root, STATICFILES_DIRS=[src]):
+            call_command('check_deploy', stdout=out)
         self.assertIn('Ready for deployment.', out.getvalue())
 
 

@@ -1,0 +1,11 @@
+# Files Vercel does not need to run the website (keeps the deployment small and safe).
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+tests/
+schema/
+*.md
+.vscode/
+.idea/

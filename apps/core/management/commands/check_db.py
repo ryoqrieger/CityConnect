@@ -11,11 +11,19 @@ Exits with an error if something needed is missing, so it is safe to use in scri
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password
 from django.core.management.base import BaseCommand, CommandError
 from psycopg2 import sql
 
 from apps.core.components import DB_TABLES, DJANGO_TABLES
 from apps.core.db import db_cursor
+
+
+def admins_with_demo_password():
+    """Usernames of admins whose password is still the published demo one (username + 'pass')."""
+    with db_cursor() as cur:
+        cur.execute('SELECT username, password FROM users WHERE is_admin ORDER BY userid')
+        return [row['username'] for row in cur.fetchall() if check_password(row['username'] + 'pass', row['password'])]
 
 
 class Command(BaseCommand):
@@ -72,6 +80,12 @@ class Command(BaseCommand):
                     self.stdout.write(f'  admins: {row["admins"]}   restricted: {row["restricted"]}')
                     if row['total'] and row['hashed'] != row['total']:
                         problems.append('plain-text passwords found')
+                    risky = admins_with_demo_password() if row['admins'] else []
+                    if risky:
+                        self.stdout.write(self.style.WARNING(
+                            f'  WARNING: {len(risky)} admin(s) still use the published demo password '
+                            f'({", ".join(risky[:4])}{"..." if len(risky) > 4 else ""}). '
+                            'On a public website change these passwords or remove their admin rights.'))
         except CommandError:
             raise
         except Exception as exc:
