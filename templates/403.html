@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Not allowed{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/errors.css' %}">{% endblock %}
+{% block content %}
+<div class="card card-purple max-w-md">
+  {% if csrf_problem %}
+    {% include 'includes/error_card.html' with code='403' heading='That page has expired' message='Your form could not be checked for safety, usually because the page was open for a long time or cookies are blocked. Go back, reload the page and try again.' %}
+  {% else %}
+    {% include 'includes/error_card.html' with code='403' heading='You are not allowed here' message='Your account does not have permission to open this page.' %}
+  {% endif %}
+</div>
+{% endblock %}

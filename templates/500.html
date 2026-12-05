@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Something went wrong | CityConnect</title>
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/utilities.css' %}">
+  <link rel="stylesheet" href="{% static 'css/errors.css' %}">
+</head>
+<body>
+  {# Standalone on purpose: when the server fails there is no signed-in user or menu to build the page from. #}
+  <main class="error-standalone">
+    <div class="card card-orange max-w-md">
+      <div class="error-page">
+        <p class="error-code">500</p>
+        <h1>Something went wrong</h1>
+        <p>It was our fault, not yours. The problem has been logged. Please try again in a moment.</p>
+        <div class="error-actions"><a class="btn btn-primary" href="/">Back to CityConnect</a></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

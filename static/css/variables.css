@@ -24,6 +24,8 @@
 
   --grid-line: rgba(26, 26, 26, 0.04);
   --shadow-soft: rgba(0, 0, 0, 0.2);
+  --overlay-light: rgba(255, 255, 255, 0.2);
+  --overlay-dim: rgba(26, 26, 26, 0.45);
 
   /* Borders & radii */
   --border-width: 3px;

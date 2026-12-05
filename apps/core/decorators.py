@@ -6,8 +6,7 @@ from functools import wraps
 
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponseForbidden
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.utils.http import urlencode
 
 from apps.core.ratelimit import RateLimiter, get_client_ip
@@ -31,7 +30,7 @@ def admin_required(view):
     @login_required_custom
     def wrapper(request, *args, **kwargs):
         if not request.current_user['is_admin']:
-            return HttpResponseForbidden('Administrators only.')
+            return render(request, '403.html', status=403)
         return view(request, *args, **kwargs)
     return wrapper
 

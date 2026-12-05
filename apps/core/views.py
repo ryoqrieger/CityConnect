@@ -69,3 +69,8 @@ def search(request):
         messages.error(request, 'Search is not available right now. Please try again.')
         context['searched'] = False
     return render(request, 'core/search.html', context)
+
+
+def csrf_failure(request, reason=''):
+    """Shown when a form is sent without a valid security token (for example an expired page)."""
+    return render(request, '403.html', {'csrf_problem': True}, status=403)

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Page not found{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/errors.css' %}">{% endblock %}
+{% block content %}
+<div class="card card-orange max-w-md">
+  {% include 'includes/error_card.html' with code='404' heading='Page not found' message='That page does not exist, or it was removed. Check the address, or use the menu to find your way.' %}
+</div>
+{% endblock %}

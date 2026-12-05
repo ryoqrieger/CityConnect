@@ -41,7 +41,7 @@ class DecoratorPatternTests(DBTestCase):
         def view(request):
             return HttpResponse('ok')
         self.assertEqual(view(self.request(None)).status_code, 302)
-        self.assertEqual(view(self.request({'userid': 1, 'is_admin': False})).status_code, 403)
+        self.assertEqual(view(self.request({'userid': 1, 'is_admin': False, 'unread_mail': 0, 'unread_notifications': 0})).status_code, 403)
         self.assertEqual(view(self.request({'userid': 1, 'is_admin': True})).status_code, 200)
 
     def test_rate_limited_attaches_a_limiter_without_changing_the_response(self):

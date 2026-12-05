@@ -303,8 +303,8 @@ a.page-link:hover {
   width: 200%;
   height: 200%;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.2) 2px, transparent 2px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.2) 2px, transparent 2px);
+    linear-gradient(var(--overlay-light) 2px, transparent 2px),
+    linear-gradient(90deg, var(--overlay-light) 2px, transparent 2px);
   background-size: 50px 50px;
   transform: perspective(500px) rotateX(60deg) scale(1.5);
   animation: gridMove 4s linear infinite;

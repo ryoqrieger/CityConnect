@@ -243,7 +243,7 @@
     position: fixed;
     inset: 0;
     z-index: 99;
-    background: rgba(26, 26, 26, 0.45);
+    background: var(--overlay-dim);
   }
   .page-container {
     padding: 80px var(--space-5) var(--space-6);

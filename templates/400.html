@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Bad request{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/errors.css' %}">{% endblock %}
+{% block content %}
+<div class="card card-yellow max-w-md">
+  {% include 'includes/error_card.html' with code='400' heading='We could not understand that request' message='Something in the address or form was not valid. Please go back and try again.' %}
+</div>
+{% endblock %}
