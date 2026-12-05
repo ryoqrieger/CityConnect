@@ -1,0 +1,56 @@
+/* ============================================================
+   ADMIN PANEL - sign-up bars and small helpers
+   ============================================================ */
+.signup-bar {
+  width: 100%;
+  max-width: 320px;
+  height: 18px;
+  border: var(--border-thin);
+  background: var(--bg-white);
+  accent-color: var(--c-blue);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.signup-bar::-webkit-progress-bar {
+  background: var(--bg-white);
+}
+.signup-bar::-webkit-progress-value {
+  background: var(--c-blue);
+}
+.signup-bar::-moz-progress-bar {
+  background: var(--c-blue);
+}
+.signup-table td:last-child {
+  width: 50%;
+}
+
+/* Long text in moderation lists wraps instead of stretching the table */
+.excerpt {
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+/* Facts shown on a delete confirmation page */
+.confirm-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+.confirm-facts dt {
+  font-weight: 700;
+}
+.confirm-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Recent activity on the dashboard */
+.activity-list {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
+.activity-list li {
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}

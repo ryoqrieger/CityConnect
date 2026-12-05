@@ -1,0 +1,24 @@
+/* ============================================================
+   AUTH - sign-in, sign-up and password pages
+   ============================================================ */
+.auth-container .card h1 {
+  margin-bottom: var(--space-2);
+}
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  font-weight: 600;
+}
+.auth-resend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.auth-resend .form-hint {
+  margin: 0;
+}

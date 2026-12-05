@@ -1,0 +1,63 @@
+/* ============================================================
+   MAIL - folder tabs, folder list, reading and composing
+   ============================================================ */
+.mail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.mail-compose {
+  max-width: 720px;
+}
+.mail-table td {
+  vertical-align: middle;
+}
+.mail-unread .mail-subject,
+.mail-unread .table-user strong {
+  font-weight: 800;
+}
+.mail-unread {
+  background: var(--bg-cream);
+}
+.mail-subject-cell {
+  max-width: 420px;
+}
+.mail-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.mail-subject {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mail-snippet {
+  display: block;
+  opacity: 0.7;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.mail-date {
+  white-space: nowrap;
+}
+.mail-read-subject {
+  overflow-wrap: anywhere;
+}
+.mail-read-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-thin);
+}
+.mail-read-date {
+  margin-left: auto;
+  opacity: 0.7;
+}
+.mail-body {
+  margin: var(--space-4) 0;
+  overflow-wrap: anywhere;
+}

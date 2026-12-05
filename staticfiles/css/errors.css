@@ -1,0 +1,26 @@
+/* ============================================================
+   ERROR PAGES - 400, 403, 404 and 500
+   ============================================================ */
+.error-page {
+  text-align: center;
+  padding: var(--space-5) var(--space-3);
+}
+.error-code {
+  font-size: 5rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0 0 var(--space-3);
+}
+.error-page h1 {
+  margin-bottom: var(--space-3);
+}
+.error-actions {
+  margin-top: var(--space-5);
+}
+.error-standalone {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
