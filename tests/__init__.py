@@ -1,0 +1,1 @@
+"""CityConnect automated tests. Run them with:  python manage.py run_tests"""
