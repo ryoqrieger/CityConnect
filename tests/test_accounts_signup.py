@@ -3,6 +3,7 @@ import re
 import time
 from unittest import mock
 
+from django.conf import settings
 from django.core import mail
 from django.test import Client
 
@@ -136,6 +137,7 @@ class SignupFlowTests(DBTestCase):
         pending['expires'] = time.time() - 1
         session['signup_pending'] = pending
         session.save()
+        c.cookies[settings.SESSION_COOKIE_NAME] = session.session_key  # the session is a cookie: hand over the new one
         self.assertIn(b'expired', c.post('/signup/verify/', {'code': code_from(mail.outbox[0])}).content)
         c.post('/signup/resend/')
         self.assertEqual(len(mail.outbox), 2)

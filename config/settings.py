@@ -28,7 +28,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Applications
 # CityConnect has no Django models: all app data lives in tables created by
 # schema/schema.sql and is read/written with parameterised psycopg2 queries.
-# Django's own apps are used only for sessions, messages and static files.
+# Django's own apps are used only for sessions (a signed cookie, no table needed), messages and static files.
 # ---------------------------------------------------------------------------
 INSTALLED_APPS = [
     'django.contrib.sessions',
@@ -49,6 +49,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',  # must be second
+    'apps.core.middleware.RequestConnectionMiddleware',  # one database connection per request
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -100,7 +101,11 @@ CACHES = {
 # ---------------------------------------------------------------------------
 # Sessions & security
 # ---------------------------------------------------------------------------
-SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+# Sessions live in a signed cookie, so a click does not need a database query for them.
+# The cookie is signed (cannot be changed) but not secret. It holds only the user id, a
+# password fingerprint and the unfinished signup (already hashed). Everything that must be
+# checked server-side (restricted, admin, password changed) is re-read from the database.
+SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 SESSION_COOKIE_AGE = config('SESSION_COOKIE_AGE', cast=int)
 SESSION_COOKIE_HTTPONLY = True
 
