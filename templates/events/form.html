@@ -1,7 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{% if event %}Edit Event{% else %}New Event{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}"><link rel="stylesheet" href="{% static 'css/events.css' %}">{% endblock %}
 {% block extra_js %}<script src="{% static 'js/neighborhood_filter.js' %}" defer></script>{% endblock %}
 
 {% block content %}

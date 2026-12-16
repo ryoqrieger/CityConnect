@@ -1,7 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block title %}Rate {{ person.username }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
 
 {% block content %}
 <div class="page-header"><h1>{% if editing %}Edit your rating{% else %}Rate {{ person.username }}{% endif %}</h1></div>

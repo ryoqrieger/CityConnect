@@ -6,6 +6,7 @@ Project-wide constants. Import from here instead of repeating magic values.
 DB_CONNECT_TIMEOUT = 10  # seconds to wait when opening a connection
 
 # --- Timing ------------------------------------------------------------------
+PREFETCH_CACHE_SECONDS = 3  # a page the browser loads ahead of a click may be reused for this long, no more
 SLOW_REQUEST_MS = 1000  # a request slower than this is written to the log with its database numbers
 
 # --- Rate limiting -----------------------------------------------------------

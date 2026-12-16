@@ -1,7 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block title %}{% if folder == 'sent' %}Sent{% elif folder == 'bin' %}Bin{% else %}Inbox{% endif %} · Mail{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mail.css' %}">{% endblock %}
 
 {% block content %}
 <div class="page-header">

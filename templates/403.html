@@ -1,7 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block title %}Not allowed{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/errors.css' %}">{% endblock %}
 {% block content %}
 <div class="card card-purple max-w-md">
   {% if csrf_problem %}

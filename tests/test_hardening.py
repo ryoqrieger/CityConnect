@@ -57,7 +57,7 @@ class ErrorPageTests(DBTestCase):
             self.assertEqual(r.status_code, 404)
             html = r.content.decode()
             self.assertIn('Page not found', html)
-            self.assertIn('css/errors', html)
+            self.assertIn('css/site', html)
             self.assertIn('class="sidebar', html)
 
     def test_forbidden_page_for_non_admins(self):
@@ -211,12 +211,15 @@ class SourceSweepTests(SimpleTestCase):
                 continue
             self.assertIn("{% extends", path.read_text(encoding='utf-8')[:200], str(path))
 
-    def test_css_colours_live_only_in_variables_css(self):
+    def test_css_colours_live_only_in_the_variables_block(self):
+        """Every colour is written once, in the :root block of site.css; the rest of the file uses var(--...)."""
         bad = []
         for path in self.files('static/css', '.css'):
-            if path.name == 'variables.css':
-                continue
-            for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            text = path.read_text(encoding='utf-8')
+            tokens = re.search(r':root\s*\{.*?\n\}', text, re.S)
+            if tokens:
+                text = text.replace(tokens.group(0), '\n' * tokens.group(0).count('\n'), 1)
+            for n, line in enumerate(text.splitlines(), 1):
                 if re.search(r'#[0-9a-fA-F]{3,8}\b', line) or re.search(r'\brgba?\(', line):
                     bad.append(f'{path.name}:{n}')
         self.assertEqual(bad, [])

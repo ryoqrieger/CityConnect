@@ -12,7 +12,7 @@ import time
 
 from django.conf import settings
 
-from apps.core.components import SLOW_REQUEST_MS
+from apps.core.components import PREFETCH_CACHE_SECONDS, SLOW_REQUEST_MS
 from apps.core.db import begin_request, end_request, request_stats
 
 logger = logging.getLogger(__name__)
@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 CSP = '; '.join([
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' https://fonts.googleapis.com",
-    "font-src https://fonts.gstatic.com",
+    "style-src 'self'",
+    "font-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",
     "object-src 'none'",
@@ -84,7 +84,13 @@ class RequestConnectionMiddleware:
 
 
 class SecurityHeadersMiddleware:
-    """Adds the headers Django does not set by itself. Never replaces one a view already set."""
+    """
+    Adds the headers Django does not set by itself. Never replaces one a view already set.
+
+    It also lets the browser keep a page it loaded ahead of a click (see static/js/prefetch.js) for a few
+    seconds, which is what makes the click instant. Only those "load ahead" requests get this. Every
+    normal page view stays uncached, so a page is never stale after you post, join or send something.
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -93,4 +99,7 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         response.headers.setdefault('Content-Security-Policy', CSP)
         response.headers.setdefault('Permissions-Policy', PERMISSIONS_POLICY)
+        if (request.method == 'GET' and response.status_code == 200 and 'Cache-Control' not in response.headers
+                and (request.headers.get('Sec-Purpose', '') or request.headers.get('Purpose', '')).startswith('prefetch')):
+            response.headers['Cache-Control'] = f'private, max-age={PREFETCH_CACHE_SECONDS}'
         return response

@@ -10,18 +10,9 @@
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <meta name="theme-color" content="#FFB800">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="{% static 'css/variables.css' %}">
-  <link rel="stylesheet" href="{% static 'css/base.css' %}">
-  <link rel="stylesheet" href="{% static 'css/layout.css' %}">
-  <link rel="stylesheet" href="{% static 'css/components.css' %}">
-  <link rel="stylesheet" href="{% static 'css/utilities.css' %}">
-  <link rel="stylesheet" href="{% static 'css/forms.css' %}">
-  <link rel="stylesheet" href="{% static 'css/tables.css' %}">
-  {% block extra_css %}{% endblock %}
+  <link rel="preload" href="{% static 'fonts/space-grotesk-400.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'fonts/space-grotesk-700.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 
@@ -41,6 +32,7 @@
   </div>
 
   <script src="{% static 'js/layout.js' %}" defer></script>
+  <script src="{% static 'js/prefetch.js' %}" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
