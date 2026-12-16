@@ -3,11 +3,9 @@ import re
 import threading
 from unittest import mock
 
-from django.core.cache import cache
 
 from apps.adminpanel import repository
-from tests.base import (DBTestCase, befriend, login, make_comment, make_event, make_group, make_post, make_user,
-                        one, q)
+from tests.base import (DBTestCase, befriend, login, make_comment, make_event, make_group, make_post, make_user, one, q, reset_rate_limits)
 
 BASE = '/admin-panel/'
 
@@ -158,7 +156,7 @@ class UserActionTests(AdminTestCase):
 
     @mock.patch('apps.adminpanel.views.ADMIN_ACTION_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_actions_are_limited_to_thirty_a_minute(self):
-        cache.clear()
+        reset_rate_limits()
         texts = [self.act(self.t, 'restrict' if i % 2 == 0 else 'unrestrict') for i in range(31)]
         self.assertIn('too fast', texts[30])
 

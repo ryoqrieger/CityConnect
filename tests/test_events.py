@@ -4,12 +4,11 @@ import threading
 from unittest import mock
 from datetime import timedelta
 
-from django.core.cache import cache
 from django.test import Client
 
 from apps.core.utils import local_now
 from apps.events import repository
-from tests.base import (CITY_A, CITY_B, DBTestCase, NB_A, NB_B, login, make_event, make_group, make_user, one, q)
+from tests.base import (DBTestCase, CITY_A, CITY_B, NB_A, NB_B, login, make_event, make_group, make_user, one, q, reset_rate_limits)
 
 
 def day(offset):
@@ -103,7 +102,7 @@ class AccessAndCreateTests(EventTestCase):
 
     @mock.patch('apps.events.views.EVENT_CREATE_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_creating_is_limited_to_five_a_minute(self):
-        cache.clear()
+        reset_rate_limits()
         codes = [self.bc.post(f'/events/new/{self.pub}/', form(event_name=f'R{i}')).status_code for i in range(6)]
         self.assertEqual(codes, [302] * 5 + [200])
 

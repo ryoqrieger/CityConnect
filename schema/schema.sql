@@ -1,20 +1,12 @@
--- ============================================================
--- CityConnect database schema (PostgreSQL / Neon)
---
--- Run this FIRST in the Neon SQL Editor, then run dummy_data.sql.
---
--- WARNING: this file DROPS every CityConnect table before creating it,
--- so running it again erases all data. Django's own django_session and
--- django_cache tables are NOT touched (they come from `migrate` and
--- `createcachetable`).
--- ============================================================
-
 DROP TABLE IF EXISTS
-    admin_log, notification, user_rating, event_participation, event,
+    rate_limit, admin_log, notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
 CASCADE;
+
+-- Makes "contains" searches (ILIKE '%text%') fast. Part of PostgreSQL, free on Neon.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- ------------------------------------------------------------
 -- Locations
@@ -59,6 +51,9 @@ CREATE UNIQUE INDEX users_username_lower_uq ON users (LOWER(username));
 CREATE UNIQUE INDEX users_email_lower_uq    ON users (LOWER(email));
 CREATE INDEX users_city_idx         ON users (city_code);
 CREATE INDEX users_neighborhood_idx ON users (postal_code);
+CREATE INDEX users_username_trgm_idx ON users USING gin (username gin_trgm_ops);   -- search by part of a name
+CREATE INDEX users_email_trgm_idx    ON users USING gin (email gin_trgm_ops);      -- admin user search
+CREATE INDEX users_created_idx       ON users (created_at DESC, userid DESC);      -- newest users, sign-up chart
 
 -- ------------------------------------------------------------
 -- Interests
@@ -167,6 +162,7 @@ CREATE TABLE grouppost (
     post_time TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX grouppost_group_time_idx ON grouppost (group_id, post_time DESC);
+CREATE INDEX grouppost_time_idx       ON grouppost (post_time DESC, post_id DESC);   -- admin: newest posts
 
 CREATE TABLE groupcomment (
     comment_id   SERIAL PRIMARY KEY,
@@ -176,6 +172,7 @@ CREATE TABLE groupcomment (
     comment_time TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX groupcomment_post_time_idx ON groupcomment (post_id, comment_time);
+CREATE INDEX groupcomment_time_idx      ON groupcomment (comment_time DESC, comment_id DESC);   -- admin: newest comments
 
 -- ------------------------------------------------------------
 -- Events
@@ -217,6 +214,7 @@ CREATE TABLE user_rating (
     CHECK (rater_id <> ratee_id)
 );
 CREATE INDEX user_rating_ratee_idx ON user_rating (ratee_id);
+CREATE INDEX user_rating_created_idx ON user_rating (created_at DESC, rater_id, ratee_id);   -- admin: newest ratings
 
 -- ------------------------------------------------------------
 -- Notifications
@@ -248,3 +246,14 @@ CREATE TABLE admin_log (
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 CREATE INDEX admin_log_created_idx ON admin_log (created_at DESC, log_id DESC);
+
+-- ------------------------------------------------------------
+-- Rate limiting (wrong passwords, wrong codes, mail/post/search limits)
+-- One row per counter; finished rows are deleted now and then by the app.
+-- ------------------------------------------------------------
+CREATE TABLE rate_limit (
+    limit_key  VARCHAR(80)  PRIMARY KEY,                  -- hashed (what, who, where)
+    hits       INT          NOT NULL,
+    expires_at TIMESTAMPTZ  NOT NULL
+);
+CREATE INDEX rate_limit_expires_idx ON rate_limit (expires_at);

@@ -17,7 +17,7 @@ def get_stats(today):
               (SELECT COUNT(*) FROM users WHERE is_admin)           AS admins,
               (SELECT COUNT(*) FROM users WHERE is_restricted)      AS restricted,
               (SELECT COUNT(*) FROM users
-                WHERE (created_at AT TIME ZONE %(tz)s)::date > %(today)s::date - %(days)s) AS new_users,
+                WHERE created_at >= (%(today)s::date - %(days)s + 1)::timestamp AT TIME ZONE %(tz)s) AS new_users,
               (SELECT COUNT(*) FROM grouptable)                     AS groups,
               (SELECT COUNT(*) FROM event)                          AS events,
               (SELECT COUNT(*) FROM event WHERE event_date >= %(today)s) AS upcoming_events,
@@ -36,7 +36,8 @@ def signups_per_day(today):
         cur.execute("""
             SELECT d::date AS day,
                    (SELECT COUNT(*) FROM users u
-                     WHERE (u.created_at AT TIME ZONE %(tz)s)::date = d::date) AS signups
+                     WHERE u.created_at >= d::date::timestamp AT TIME ZONE %(tz)s
+                       AND u.created_at <  (d::date + 1)::timestamp AT TIME ZONE %(tz)s) AS signups
             FROM generate_series(%(today)s::date - (%(days)s - 1), %(today)s::date, '1 day') AS d
             ORDER BY d
         """, {'tz': settings.TIME_ZONE, 'today': today, 'days': ADMIN_NEW_DAYS})
@@ -55,7 +56,7 @@ def _user_where(q, flt, today):
     elif flt == 'restricted':
         where.append('u.is_restricted')
     elif flt == 'new':
-        where.append("(u.created_at AT TIME ZONE %(tz)s)::date > %(today)s::date - %(days)s")
+        where.append("u.created_at >= (%(today)s::date - %(days)s + 1)::timestamp AT TIME ZONE %(tz)s")
     return ' AND '.join(where), params
 
 

@@ -8,12 +8,23 @@ def like_pattern(text):
     return f'%{escaped}%', f'{escaped}%'
 
 
+# The three places a name can match (username, neighbourhood, city) are three small separate
+# searches joined with UNION. Each one can use its own index (the username one uses the
+# pg_trgm index), which a single OR across joined tables cannot.
 _PEOPLE_FROM = """
     FROM users u
     LEFT JOIN city c ON c.city_code = u.city_code
     LEFT JOIN neighborhood n ON n.postal_code = u.postal_code AND n.city_code = u.city_code
     WHERE NOT u.is_restricted AND u.userid <> %(me)s
-      AND (u.username ILIKE %(contains)s OR n.area_name ILIKE %(contains)s OR c.city_name ILIKE %(contains)s)
+      AND u.userid IN (
+            SELECT userid FROM users WHERE username ILIKE %(contains)s
+            UNION
+            SELECT uc.userid FROM city cc JOIN users uc ON uc.city_code = cc.city_code
+             WHERE cc.city_name ILIKE %(contains)s
+            UNION
+            SELECT un.userid FROM neighborhood nn
+              JOIN users un ON un.postal_code = nn.postal_code AND un.city_code = nn.city_code
+             WHERE nn.area_name ILIKE %(contains)s)
 """
 
 _GROUPS_FROM = """

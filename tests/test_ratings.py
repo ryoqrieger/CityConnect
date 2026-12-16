@@ -2,12 +2,11 @@
 from unittest import mock
 from datetime import timedelta
 
-from django.core.cache import cache
 from django.test import Client
 
 from apps.core.utils import local_now
 from apps.ratings import repository
-from tests.base import DBTestCase, befriend, login, make_event, make_group, make_user, one, q
+from tests.base import DBTestCase, befriend, login, make_event, make_group, make_user, one, q, reset_rate_limits
 
 
 def stored(rater, ratee):
@@ -106,7 +105,7 @@ class RatingTests(DBTestCase):
 
     @mock.patch('apps.ratings.views.RATING_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_rating_is_limited_to_twenty_an_hour(self):
-        cache.clear()
+        reset_rate_limits()
         codes = [self.rate(str(1 + i % 5)).status_code for i in range(21)]
         self.assertEqual(codes[:20], [302] * 20)
         self.assertEqual(codes[20], 200)

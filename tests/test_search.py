@@ -2,10 +2,9 @@
 import re
 
 from unittest import mock
-from django.core.cache import cache
 from django.test import Client
 
-from tests.base import CITY_B, DBTestCase, NB_B, login, make_group, make_user
+from tests.base import CITY_B, DBTestCase, NB_B, login, make_group, make_user, reset_rate_limits
 
 
 def ids(html, kind):
@@ -83,7 +82,7 @@ class SearchTests(DBTestCase):
 
     @mock.patch('apps.core.views.SEARCH_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_rate_limit(self):
-        cache.clear()
+        reset_rate_limits()
         for _ in range(30):
             self.get('ria')
         self.assertIn('searching too fast', self.get('ria'))

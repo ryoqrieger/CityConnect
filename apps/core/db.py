@@ -28,6 +28,8 @@ Rules that keep this safe:
 * Outside a web request (management commands, tests that call the repository
   directly, scripts) nothing changes: every db_cursor() call opens its own
   connection and closes it at the end.
+* Every query and every connection made during a request is counted and timed
+  (request_stats()); the middleware turns that into the Server-Timing header.
 * Inside a request the connection is opened lazily (a request that never touches
   the database never connects) and is closed by the middleware when the response
   is finished, even if the view crashed.
@@ -38,6 +40,7 @@ Rules that keep this safe:
 """
 import contextvars
 import logging
+import time
 from contextlib import contextmanager
 
 import psycopg2
@@ -63,10 +66,14 @@ class RequestConnection:
     def __init__(self):
         self.conn = None
         self.depth = 0  # how many db_cursor() blocks are open right now
+        self.queries = 0  # numbers for the timing header
+        self.query_seconds = 0.0
+        self.connections = 0
+        self.connect_seconds = 0.0
 
     def get(self):
         if self.conn is None or self.conn.closed:
-            self.conn = connect_db()
+            self.conn = _timed_connect()
         return self.conn
 
     def close(self):
@@ -79,6 +86,55 @@ class RequestConnection:
 
 
 _current = contextvars.ContextVar('cityconnect_request_connection', default=None)
+
+
+def _timed_connect():
+    """connect_db(), but the time it takes is added to the current request's numbers."""
+    started = time.perf_counter()
+    conn = connect_db()
+    scope = _current.get()
+    if scope is not None:
+        scope.connections += 1
+        scope.connect_seconds += time.perf_counter() - started
+    return conn
+
+
+class TimedCursor(RealDictCursor):
+    """A dict-row cursor that counts and times every query of the current request."""
+
+    def execute(self, query, vars=None):
+        started = time.perf_counter()
+        try:
+            return super().execute(query, vars)
+        finally:
+            self._note(time.perf_counter() - started)
+
+    def executemany(self, query, vars_list):
+        started = time.perf_counter()
+        try:
+            return super().executemany(query, vars_list)
+        finally:
+            self._note(time.perf_counter() - started)
+
+    @staticmethod
+    def _note(seconds):
+        scope = _current.get()
+        if scope is not None:
+            scope.queries += 1
+            scope.query_seconds += seconds
+
+
+def request_stats():
+    """Numbers for the request that is running now, or None outside a request."""
+    scope = _current.get()
+    if scope is None:
+        return None
+    return {
+        'queries': scope.queries,
+        'query_ms': scope.query_seconds * 1000,
+        'connections': scope.connections,
+        'connect_ms': scope.connect_seconds * 1000,
+    }
 
 
 def begin_request():
@@ -99,9 +155,9 @@ def end_request(token):
 @contextmanager
 def _own_connection(commit):
     """The classic behaviour: a private connection for this one block."""
-    conn = connect_db()
+    conn = _timed_connect()
     try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+        with conn.cursor(cursor_factory=TimedCursor) as cursor:
             yield cursor
         if commit:
             conn.commit()
@@ -118,7 +174,7 @@ def _shared_connection(scope, commit):
     conn = scope.get()
     scope.depth += 1
     try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+        with conn.cursor(cursor_factory=TimedCursor) as cursor:
             yield cursor
         if commit:
             conn.commit()

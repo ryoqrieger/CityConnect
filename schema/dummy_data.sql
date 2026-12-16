@@ -1,16 +1,3 @@
--- ============================================================
--- CityConnect demo data
---
--- Run this SECOND, after schema.sql (Neon SQL Editor).
---
--- Demo logins (password = username + "pass"):
---   admin       ria / riapass            (users 1-10 are admins)
---   normal user nila6 / nila6pass        (Dhaka)
---   restricted  shanto20 / shanto20pass  (login is blocked)
--- All passwords are stored as PBKDF2 hashes, never as plain text.
--- Event dates are relative to the day this file is run.
--- ============================================================
-
 -- city: 8 rows
 INSERT INTO city (city_code, city_name, country) VALUES
 (1, 'Barishal', 'Bangladesh'),

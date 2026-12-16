@@ -2,7 +2,6 @@
 import functools
 
 from django.contrib.auth.hashers import make_password
-from django.core.cache import cache
 from django.test import Client, TestCase
 
 from apps.core.components import DB_TABLES
@@ -38,6 +37,11 @@ def execute(sql, *params):
     """Run an INSERT / UPDATE / DELETE and commit it."""
     with db_cursor(commit=True) as cur:
         cur.execute(sql, params)
+
+
+def reset_rate_limits():
+    """Forget every rate-limit counter (a test that wants a fresh allowance in the middle of itself)."""
+    execute('TRUNCATE rate_limit')
 
 
 def reset_database():
@@ -98,7 +102,6 @@ class DBTestCase(TestCase):
     def setUp(self):
         super().setUp()
         reset_database()
-        cache.clear()
 
 
 # --- Groups ---------------------------------------------------------------------

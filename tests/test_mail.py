@@ -2,10 +2,9 @@
 import re
 
 from unittest import mock
-from django.core.cache import cache
 from django.test import Client
 
-from tests.base import DBTestCase, befriend, login, make_mail, make_user, one, q
+from tests.base import DBTestCase, befriend, login, make_mail, make_user, one, q, reset_rate_limits
 
 IDS = re.compile(r'href="/mail/(\d+)/"')
 
@@ -126,7 +125,7 @@ class ComposeTests(MailTestCase):
 
     @mock.patch('apps.mail.services.MAIL_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_sending_is_limited_to_ten_a_minute(self):
-        cache.clear()
+        reset_rate_limits()
         for i in range(13):
             self.send(subject=f'spam {i}')
         self.assertEqual(one('SELECT COUNT(*) AS n FROM mail')['n'], 10)

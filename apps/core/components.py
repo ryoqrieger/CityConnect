@@ -5,12 +5,19 @@ Project-wide constants. Import from here instead of repeating magic values.
 # --- Database ---------------------------------------------------------------
 DB_CONNECT_TIMEOUT = 10  # seconds to wait when opening a connection
 
+# --- Timing ------------------------------------------------------------------
+SLOW_REQUEST_MS = 1000  # a request slower than this is written to the log with its database numbers
+
+# --- Rate limiting -----------------------------------------------------------
+RATE_LIMIT_CLEANUP_ONE_IN = 50  # about one rate-limit write in 50 also deletes old, finished counters
+
 # Tables created by schema/schema.sql, in the order they are listed by check_db
 DB_TABLES = (
     'city', 'neighborhood', 'users', 'interest', 'user_interest',
     'friendship', 'friendrequest', 'mail',
     'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
     'event', 'event_participation', 'user_rating', 'notification',
+    'admin_log', 'rate_limit',
 )
 # Tables created by Django itself (`migrate` and `createcachetable`)
 DJANGO_TABLES = ('django_session', 'django_cache')

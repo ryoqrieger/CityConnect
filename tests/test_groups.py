@@ -3,12 +3,10 @@ import re
 import threading
 
 from unittest import mock
-from django.core.cache import cache
 from django.test import Client
 
 from apps.groups import repository as groups
-from tests.base import (INTERESTS, DBTestCase, befriend, execute, login, make_comment, make_group, make_post,
-                        make_user, one, q, role_in)
+from tests.base import (DBTestCase, INTERESTS, befriend, execute, login, make_comment, make_group, make_post, make_user, one, q, reset_rate_limits, role_in)
 
 VIEW_LINK = re.compile(r'href="/groups/(\d+)/">View')
 
@@ -250,7 +248,7 @@ class PostsAndCommentsTests(DBTestCase):
 
     @mock.patch('apps.groups.views.GROUP_WRITE_RATE_WINDOW', 10 ** 7)  # a window that cannot roll over mid-test, even on a slow computer
     def test_posting_is_limited_to_ten_a_minute(self):
-        cache.clear()
+        reset_rate_limits()
         for i in range(14):
             self.client.post(self.url + 'post/', {'content': f'spam {i}'})
         self.assertEqual(count("SELECT COUNT(*) AS n FROM grouppost WHERE content LIKE 'spam%%'"), 10)
