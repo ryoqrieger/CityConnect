@@ -18,7 +18,7 @@ DB_TABLES = (
     'friendship', 'friendrequest', 'mail',
     'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
     'event', 'event_participation', 'user_rating', 'notification',
-    'admin_log', 'rate_limit',
+    'admin_log', 'rate_limit', 'report',
 )
 # Tables created by Django itself (`migrate` and `createcachetable`)
 DJANGO_TABLES = ('django_session', 'django_cache')
@@ -84,7 +84,8 @@ GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds
 
 # --- Notifications ----------------------------------------------------------
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
-NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed')
+NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
+                      'report_reviewed')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------
@@ -122,3 +123,14 @@ ADMIN_ROWS_PER_PAGE = 20       # rows on each moderation list
 ADMIN_REASON_MAX = 200         # characters of the optional reason an admin can give
 ADMIN_EXCERPT = 140            # characters of a post / comment / rating comment shown in a list
 ADMIN_RECENT_SHOWN = 5          # entries of the activity log shown on the admin dashboard
+
+# --- Reports ------------------------------------------------------------------
+REPORT_KINDS = ('user', 'post', 'comment', 'group', 'event')   # what can be reported (not mail: that is private)
+REPORT_REASONS = (('spam', 'Spam or advertising'), ('harassment', 'Harassment or bullying'),
+                  ('inappropriate', 'Inappropriate content'), ('other', 'Something else'))
+REPORT_DETAILS_MAX = 500        # characters of the optional details a reporter can add
+REPORT_NOTE_MAX = 200           # characters of the optional note an admin can add
+REPORT_RATE_MAX = 10            # reports a person may file ...
+REPORT_RATE_WINDOW = 86400      # ... per this many seconds (one day)
+REPORT_EXCERPT = 300            # characters of the reported text that are saved with the report
+REPORT_LABEL = 150              # characters of the reported thing's name that are saved with the report

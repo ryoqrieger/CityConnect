@@ -18,6 +18,7 @@
       <a class="btn btn-primary btn-sm" href="{% url 'accounts:edit_profile' %}">Edit profile ↗</a>
     {% elif not p.is_restricted %}
       <div class="flex flex-wrap items-center gap-2">
+        <a class="btn btn-sm" href="{% url 'reports:report' 'user' p.userid %}?next={{ next_url|urlencode }}">Report</a>
         {% if can_rate %}<a class="btn btn-sm" href="{% url 'ratings:rate' p.userid %}">{% if my_rating %}Edit your rating{% else %}Rate ★{% endif %}</a>{% endif %}
         {% if relation == 'none' %}
           <form method="post" action="{% url 'social:send_request' p.userid %}">{% csrf_token %}

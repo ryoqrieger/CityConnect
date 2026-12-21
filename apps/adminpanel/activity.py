@@ -11,7 +11,7 @@ from apps.core.search import like_pattern
 
 logger = logging.getLogger(__name__)
 
-TARGET_TYPES = ('all', 'user', 'group', 'event', 'post', 'comment', 'rating')
+TARGET_TYPES = ('all', 'user', 'group', 'event', 'post', 'comment', 'rating', 'report')
 
 ACTION_LABELS = {
     'restrict_user': 'Restricted a user',
@@ -23,6 +23,8 @@ ACTION_LABELS = {
     'delete_post': 'Deleted a post',
     'delete_comment': 'Deleted a comment',
     'delete_rating': 'Removed a rating',
+    'resolve_report': 'Resolved a report',
+    'dismiss_report': 'Dismissed a report',
 }
 USER_ACTION_NAMES = {
     'restrict': 'restrict_user', 'unrestrict': 'unrestrict_user',

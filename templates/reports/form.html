@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Report a {{ word }}{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>Report a {{ word }}</h1></div>
+<div class="auth-container">
+  <div class="card card-white">
+    <p class="text-muted">You are reporting:</p>
+    <dl class="confirm-facts">
+      <dt>{{ word|capfirst }}</dt><dd>{{ info.label }}</dd>
+      {% if info.excerpt %}<dt>Text</dt><dd>{{ info.excerpt|truncatechars:200 }}</dd>{% endif %}
+    </dl>
+    <p class="form-hint">Only the administrators see your report. The person is not told who reported them.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      {% include 'includes/form_errors.html' %}
+      <div class="form-group">
+        <span class="form-label" id="reason-label">{{ form.reason.label }}</span>
+        <div class="chip-group" role="radiogroup" aria-labelledby="reason-label">
+          {% for option in form.reason %}
+            <label class="chip">
+              <input type="radio" name="{{ option.data.name }}" value="{{ option.data.value }}"{% if option.data.selected %} checked{% endif %}>
+              <span>{{ option.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        {% for error in form.reason.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      </div>
+      {% include 'includes/form_field.html' with field=form.details %}
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-danger">Send report</button>
+        <a class="btn" href="{% if next_url %}{{ next_url }}{% else %}{% url 'accounts:dashboard' %}{% endif %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

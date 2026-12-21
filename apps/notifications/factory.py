@@ -100,6 +100,21 @@ class ContentRemovedCreator(NotificationCreator):
         return self._build(recipient_id, text, url)
 
 
+class ReportReviewedCreator(NotificationCreator):
+    """Tells a reporter that an administrator has looked at their report (never says who or why)."""
+    notif_type = 'report_reviewed'
+
+    def create(self, recipient_id, **details):
+        label = details['label']
+        if len(label) > NOTIFICATION_SUBJECT_SHOWN:
+            label = label[:NOTIFICATION_SUBJECT_SHOWN].rstrip() + '…'
+        if details['outcome'] == 'resolved':
+            text = f'An administrator reviewed your report about "{label}" and took action. Thank you.'
+        else:
+            text = f'An administrator reviewed your report about "{label}" and found nothing to act on. Thank you.'
+        return self._build(recipient_id, text, reverse('notifications:list'))
+
+
 class UnknownNotificationType(ValueError):
     pass
 
@@ -129,3 +144,4 @@ notification_factory.register(RequestAcceptedCreator())
 notification_factory.register(NewMailCreator())
 notification_factory.register(EventCreatedCreator())
 notification_factory.register(ContentRemovedCreator())
+notification_factory.register(ReportReviewedCreator())

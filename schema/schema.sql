@@ -1,5 +1,5 @@
 DROP TABLE IF EXISTS
-    rate_limit, admin_log, notification, user_rating, event_participation, event,
+    report, rate_limit, admin_log, notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
@@ -223,7 +223,8 @@ CREATE TABLE notification (
     notification_id SERIAL PRIMARY KEY,
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
-                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed')),
+                    CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
+                          'report_reviewed')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,
@@ -257,3 +258,33 @@ CREATE TABLE rate_limit (
     expires_at TIMESTAMPTZ  NOT NULL
 );
 CREATE INDEX rate_limit_expires_idx ON rate_limit (expires_at);
+
+-- ------------------------------------------------------------
+-- Reports (a member reports a person, post, comment, group or event; admins review them)
+-- ------------------------------------------------------------
+CREATE TABLE report (
+    report_id       SERIAL PRIMARY KEY,
+    reporter_id     INT REFERENCES users(userid) ON DELETE SET NULL,
+    reporter_name   VARCHAR(50)  NOT NULL,                -- kept even if the account is deleted later
+    target_type     VARCHAR(10)  NOT NULL
+                    CHECK (target_type IN ('user', 'post', 'comment', 'group', 'event')),
+    target_id       INT          NOT NULL,                -- no foreign key: the target may be deleted later
+    target_label    VARCHAR(150) NOT NULL DEFAULT '',     -- snapshot of what was reported ...
+    target_excerpt  VARCHAR(300) NOT NULL DEFAULT '',     -- ... and its text, so admins still see it after a delete
+    reported_user_id INT REFERENCES users(userid) ON DELETE SET NULL,   -- the person responsible for it
+    reported_name   VARCHAR(50)  NOT NULL DEFAULT '',
+    reason          VARCHAR(15)  NOT NULL
+                    CHECK (reason IN ('spam', 'harassment', 'inappropriate', 'other')),
+    details         VARCHAR(500) NOT NULL DEFAULT '',
+    status          VARCHAR(10)  NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'resolved', 'dismissed')),
+    reviewed_by     INT REFERENCES users(userid) ON DELETE SET NULL,
+    reviewed_name   VARCHAR(50)  NOT NULL DEFAULT '',
+    admin_note      VARCHAR(200) NOT NULL DEFAULT '',
+    reviewed_at     TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+-- one open report per person per thing: a second click cannot pile up duplicates
+CREATE UNIQUE INDEX report_one_open_idx ON report (reporter_id, target_type, target_id) WHERE status = 'open';
+CREATE INDEX report_queue_idx  ON report (status, created_at, report_id);     -- the admin queue
+CREATE INDEX report_target_idx ON report (target_type, target_id);            -- reports about the same thing

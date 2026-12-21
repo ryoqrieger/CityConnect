@@ -25,7 +25,8 @@ def get_stats(today):
               (SELECT COUNT(*) FROM groupcomment)                   AS comments,
               (SELECT COUNT(*) FROM mail)                           AS mail,
               (SELECT COUNT(*) FROM user_rating)                    AS ratings,
-              (SELECT COUNT(*) FROM friendship)                     AS friendships
+              (SELECT COUNT(*) FROM friendship)                     AS friendships,
+              (SELECT COUNT(*) FROM report WHERE status = 'open')   AS open_reports
         """, {'tz': settings.TIME_ZONE, 'today': today, 'days': ADMIN_NEW_DAYS})
         return cur.fetchone()
 

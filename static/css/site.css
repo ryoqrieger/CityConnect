@@ -1099,8 +1099,12 @@ a.table-user:hover strong {
 
 /* Long text in moderation lists wraps instead of stretching the table */
 .excerpt {
+  min-width: 220px;
   max-width: 360px;
   overflow-wrap: anywhere;
+}
+.excerpt .badge {
+  white-space: nowrap;
 }
 
 /* Facts shown on a delete confirmation page */
@@ -1368,6 +1372,9 @@ a.table-user:hover strong {
   text-decoration: none;
 }
 .comment-head a:hover {
+  text-decoration: underline;
+}
+.comment-head a.link-button {
   text-decoration: underline;
 }
 

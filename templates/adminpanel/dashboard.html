@@ -9,6 +9,7 @@
 
 {% if stats %}
 <div class="card-grid mb-4">
+  <a class="card card-yellow stat-card clickable" href="{% url 'adminpanel:reports' %}"><p class="stat-number">{{ stats.open_reports }}</p><p class="stat-label">Open reports</p></a>
   <a class="card card-blue stat-card clickable" href="{% url 'adminpanel:users' %}"><p class="stat-number">{{ stats.users }}</p><p class="stat-label">Users</p></a>
   <a class="card card-orange stat-card clickable" href="{% url 'adminpanel:users' %}?filter=restricted"><p class="stat-number">{{ stats.restricted }}</p><p class="stat-label">Restricted</p></a>
   <a class="card card-purple stat-card clickable" href="{% url 'adminpanel:users' %}?filter=admins"><p class="stat-number">{{ stats.admins }}</p><p class="stat-label">Admins</p></a>

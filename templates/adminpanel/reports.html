@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Admin · Reports{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Admin panel</h1>
+</div>
+{% include 'adminpanel/_tabs.html' %}
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+  <div class="flex flex-wrap gap-1" role="group" aria-label="Filter by status">
+    {% for s in statuses %}
+      <a class="btn btn-sm{% if status == s %} btn-primary{% endif %}" href="?status={{ s }}&amp;kind={{ kind }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ s|capfirst }}</a>
+    {% endfor %}
+  </div>
+  <form method="get" class="flex flex-wrap items-center gap-1">
+    <input type="hidden" name="status" value="{{ status }}">
+    <label class="sr-only" for="report-kind">Type</label>
+    <select id="report-kind" name="kind" class="form-select">
+      {% for k in kinds %}<option value="{{ k }}"{% if kind == k %} selected{% endif %}>{% if k == 'all' %}All types{% else %}{{ k|capfirst }}s{% endif %}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="report-q">Search reports</label>
+    <input type="search" id="report-q" name="q" class="form-input" value="{{ q }}" maxlength="50" placeholder="Search name or details">
+    <button type="submit" class="btn btn-sm">Filter</button>
+  </form>
+</div>
+
+<div class="card card-white">
+  <p class="text-muted mb-0">{{ pager.total }} report{{ pager.total|pluralize }}{% if status == 'open' %} waiting, oldest first{% endif %}</p>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Reported</th><th>What</th><th>Reason</th><th>By</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.created_at|date:"M j, g:i A" }}</td>
+          <td class="excerpt"><span class="badge">{{ r.target_type|capfirst }}</span> {{ r.target_label }}
+            {% if not r.target_exists %}<span class="badge badge-danger">Removed</span>{% endif %}
+            {% if r.target_reports > 1 %}<span class="badge badge-warning">{{ r.target_reports }} reports</span>{% endif %}</td>
+          <td>{{ r.reason|capfirst }}</td>
+          <td>{{ r.reporter_name }}</td>
+          <td><span class="badge{% if r.status == 'open' %} badge-warning{% elif r.status == 'resolved' %} badge-success{% endif %}">{{ r.status|capfirst }}</span></td>
+          <td><a class="btn btn-sm btn-primary" href="{% url 'adminpanel:report_detail' r.report_id %}">Review</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+  {% else %}
+    <div class="empty-state"><p>{% if status == 'open' and not q and kind == 'all' %}No open reports. Nothing needs your attention.{% else %}Nothing matches.{% endif %}</p></div>
+  {% endif %}
+</div>
+{% endblock %}

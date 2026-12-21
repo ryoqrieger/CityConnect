@@ -10,5 +10,6 @@ urlpatterns = [
     path('ratings/', include('apps.ratings.urls')),
     path('groups/', include('apps.groups.urls')),
     path('events/', include('apps.events.urls')),
+    path('report/', include('apps.reports.urls')),
     path('admin-panel/', include('apps.adminpanel.urls')),
 ]

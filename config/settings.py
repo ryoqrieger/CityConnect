@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'apps.ratings',
     'apps.groups',
     'apps.events',
+    'apps.reports',
     'apps.adminpanel',
 ]
 

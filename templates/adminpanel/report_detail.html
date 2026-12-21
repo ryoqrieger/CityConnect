@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Admin · Report #{{ report.report_id }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Admin panel</h1>
+</div>
+{% include 'adminpanel/_tabs.html' %}
+
+<div class="card card-white mb-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2>Report #{{ report.report_id }}
+      <span class="badge{% if report.status == 'open' %} badge-warning{% elif report.status == 'resolved' %} badge-success{% endif %}">{{ report.status|capfirst }}</span></h2>
+    <a class="btn btn-sm" href="{% url 'adminpanel:reports' %}">All reports</a>
+  </div>
+  <dl class="confirm-facts">
+    <dt>Reported</dt><dd>{{ report.created_at|date:"M j, Y g:i A" }}</dd>
+    <dt>By</dt><dd>{% if report.reporter_id %}<a href="{% url 'accounts:user_profile' report.reporter_id %}">{{ report.reporter_name }}</a>{% else %}{{ report.reporter_name }} (account deleted){% endif %}</dd>
+    <dt>Reason</dt><dd>{{ report.reason|capfirst }}</dd>
+    {% if report.details %}<dt>Their details</dt><dd>{{ report.details }}</dd>{% endif %}
+    <dt>About</dt><dd><span class="badge">{{ report.target_type|capfirst }}</span> {{ report.target_label }}
+      {% if not report.target_exists %}<span class="badge badge-danger">Already removed</span>{% endif %}</dd>
+    {% if report.target_excerpt %}<dt>What it said</dt><dd>{{ report.target_excerpt }}</dd>{% endif %}
+    <dt>Person responsible</dt><dd>{% if report.reported_user_id %}<a href="{% url 'accounts:user_profile' report.reported_user_id %}">{{ report.reported_name }}</a>
+      {% if report.owner_restricted %}<span class="badge badge-danger">Restricted</span>{% endif %}
+      {% if report.owner_is_admin %}<span class="badge badge-purple">Admin</span>{% endif %}
+      {% else %}{% if report.reported_name %}{{ report.reported_name }} (account deleted){% else %}Unknown{% endif %}{% endif %}</dd>
+    <dt>Reports about this</dt><dd>{{ report.target_reports }} in total (this {{ report.target_type }})</dd>
+    {% if report.status != 'open' %}
+      <dt>Closed by</dt><dd>{{ report.reviewed_name|default:"–" }}{% if report.reviewed_at %}, {{ report.reviewed_at|date:"M j, Y g:i A" }}{% endif %}</dd>
+      {% if report.admin_note %}<dt>Note</dt><dd>{{ report.admin_note }}</dd>{% endif %}
+    {% endif %}
+  </dl>
+</div>
+
+{% if report.status == 'open' %}
+<div class="card card-white mb-4">
+  <h3>Act on it</h3>
+  <p class="text-muted">These use the normal admin tools and bring you back here. Removing the item or restricting the person also closes every open report about it.</p>
+  <div class="flex flex-wrap gap-2">
+    {% if report.target_exists and delete_kind %}
+      <a class="btn btn-sm btn-danger" href="{% url 'adminpanel:content_delete' delete_kind report.target_id %}?next={{ here|urlencode }}">Delete the {{ report.target_type }}</a>
+    {% endif %}
+    {% if report.target_type == 'user' and report.target_exists and not report.owner_restricted and not report.owner_is_admin %}
+      <a class="btn btn-sm btn-danger" href="{% url 'adminpanel:user_action' report.target_id 'restrict' %}?next={{ here|urlencode }}">Restrict this person</a>
+    {% endif %}
+    {% if report.target_type != 'user' and report.reported_user_id and report.owner_restricted is False and not report.owner_is_admin %}
+      <a class="btn btn-sm btn-danger" href="{% url 'adminpanel:user_action' report.reported_user_id 'restrict' %}?next={{ here|urlencode }}">Restrict {{ report.reported_name }}</a>
+    {% endif %}
+  </div>
+  {% if report.owner_is_admin %}
+    <p class="text-muted">{{ report.reported_name }} is an administrator, so they cannot be restricted from here. Remove their admin rights on the Users page first.</p>
+  {% elif report.owner_restricted %}
+    <p class="text-muted">{{ report.reported_name }} is already restricted.</p>
+  {% elif not report.target_exists and not report.reported_user_id %}
+    <p class="text-muted">The item and the person are both gone, so there is nothing left to act on. You can just close the report.</p>
+  {% endif %}
+</div>
+
+<div class="card card-white">
+  <h3>Close the report</h3>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include 'includes/form_errors.html' %}
+    {% include 'includes/form_field.html' with field=form.note %}
+    <div class="flex flex-wrap gap-2">
+      <button type="submit" name="decision" value="resolve" class="btn btn-success">Resolve (action was taken)</button>
+      <button type="submit" name="decision" value="dismiss" class="btn">Dismiss (nothing to act on)</button>
+    </div>
+    <p class="form-hint">The reporter gets a short thank-you either way. They are never told who decided or why.</p>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

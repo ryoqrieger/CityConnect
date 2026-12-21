@@ -14,7 +14,9 @@ from apps.core.components import (ADMIN_ACTION_RATE_MAX, ADMIN_ACTION_RATE_WINDO
 from apps.core.decorators import admin_required
 from apps.core.ratelimit import hit_fixed_window
 from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
-from apps.notifications.services import notify_many
+from apps.notifications.services import notify, notify_many
+from apps.reports import repository as reports_repository
+from apps.reports.forms import ReviewForm
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +118,8 @@ def user_action(request, user_id, action):
                     activity.record(me, request.current_user['username'], activity.USER_ACTION_NAMES[action],
                                     'user', user_id, target['username'])
                     messages.success(request, success.format(name=target['username']))
+                    if action == 'restrict':
+                        _close_reports(request, 'user', user_id, 'The account was restricted.')
                 elif outcome == 'unchanged':
                     messages.info(request, 'Nothing to change: it was already like that.')
                 else:
@@ -232,6 +236,8 @@ def _delete_flow(request, kind, obj, remove, target_id):
                                 kind=kind[:-1], label=removed['label'], group_id=removed.get('group_id'),
                                 ratee_id=removed.get('ratee_id'), reason=reason)
                     messages.success(request, f'The {kind[:-1]} was deleted.')
+                    if kind != 'ratings':
+                        _close_reports(request, kind[:-1], target_id, 'The content was removed.')
         return redirect(back or f'adminpanel:{kind}')
     return render(request, 'adminpanel/content_confirm.html', context)
 
@@ -290,3 +296,102 @@ def activity_log(request):
         'rows': rows, 'pager': pager, 'q': q, 'filter': flt, 'filters': activity.TARGET_TYPES,
         'querystring': querystring_without_page(request),
     })
+
+
+# --- Reports ----------------------------------------------------------------------
+REPORT_DELETE_KIND = {'post': 'posts', 'comment': 'comments', 'group': 'groups', 'event': 'events'}
+DECISIONS = {'resolve': ('resolved', 'resolve_report', 'The report was resolved.'),
+             'dismiss': ('dismissed', 'dismiss_report', 'The report was dismissed.')}
+
+
+def _log_report(request, report_id, kind, label, action, note):
+    activity.record(request.current_user['userid'], request.current_user['username'], action, 'report', report_id,
+                    f'Report #{report_id}: {kind} "{label}"'[:150], note)
+
+
+def _tell_reporter(me, row, outcome):
+    """The reporter gets a short thank-you. Never says who decided or why."""
+    if row['reporter_id'] is not None and row['reporter_id'] != me:
+        notify('report_reviewed', row['reporter_id'], label=row['target_label'], outcome=outcome)
+
+
+def _close_reports(request, kind, target_id, note):
+    """An admin acted on the thing itself, so every open report about it is finished. Never breaks the action."""
+    me = request.current_user['userid']
+    try:
+        closed = reports_repository.resolve_open_for_target(kind, target_id, me, request.current_user['username'], note)
+    except Exception:
+        logger.exception('Could not close the reports about a %s', kind)
+        return
+    for row in closed:
+        _log_report(request, row['report_id'], row['target_type'], row['target_label'], 'resolve_report', note)
+        _tell_reporter(me, row, 'resolved')
+
+
+@require_safe
+@admin_required
+def reports(request):
+    q = request.GET.get('q', '').strip()[:ADMIN_SEARCH_MAX]
+    status = request.GET.get('status', 'open')
+    if status not in reports_repository.STATUS_FILTERS:
+        status = 'open'
+    kind = request.GET.get('kind', 'all')
+    if kind not in reports_repository.KIND_FILTERS:
+        kind = 'all'
+    try:
+        pager = paginate(reports_repository.count_reports(q, status, kind), parse_page(request), ADMIN_ROWS_PER_PAGE)
+        rows = reports_repository.list_reports(q, status, kind, pager.per_page, pager.offset)
+    except Exception:
+        logger.exception('Could not load the reports')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('adminpanel:dashboard')
+    return render(request, 'adminpanel/reports.html', {
+        'section': 'reports', 'rows': rows, 'pager': pager, 'q': q, 'status': status, 'kind': kind,
+        'statuses': reports_repository.STATUS_FILTERS, 'kinds': reports_repository.KIND_FILTERS,
+        'querystring': querystring_without_page(request)})
+
+
+@require_http_methods(['GET', 'POST'])
+@admin_required
+def report_detail(request, report_id):
+    me = request.current_user['userid']
+    try:
+        report = reports_repository.get_report(report_id)
+    except Exception:
+        logger.exception('Could not load the report')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('adminpanel:reports')
+    if report is None:
+        raise Http404('No such report')
+
+    form = ReviewForm()
+    if request.method == 'POST':
+        form = ReviewForm(request.POST)
+        decision = DECISIONS.get(request.POST.get('decision', ''))
+        if decision is None:
+            raise Http404('No such decision')
+        status, action, success = decision
+        if not form.is_valid():
+            pass
+        elif not hit_fixed_window('admin_action', me, ADMIN_ACTION_RATE_MAX, ADMIN_ACTION_RATE_WINDOW):
+            messages.error(request, 'You are doing that too fast. Please wait a moment.')
+        else:
+            note = form.cleaned_data['note'].strip()
+            try:
+                closed = reports_repository.review_report(report_id, me, request.current_user['username'], status, note)
+            except Exception:
+                logger.exception('Could not close the report')
+                messages.error(request, GENERIC_ERROR)
+            else:
+                if closed is None:
+                    messages.info(request, 'Someone already closed this report.')
+                else:
+                    logger.info('Admin %s: %s report %s', me, status, report_id)
+                    _log_report(request, report_id, report['target_type'], report['target_label'], action, note)
+                    _tell_reporter(me, closed, status)
+                    messages.success(request, success)
+                return redirect('adminpanel:reports')
+    here = request.get_full_path()
+    return render(request, 'adminpanel/report_detail.html', {
+        'section': 'reports', 'report': report, 'form': form, 'here': here,
+        'delete_kind': REPORT_DELETE_KIND.get(report['target_type'])})

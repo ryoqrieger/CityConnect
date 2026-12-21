@@ -34,6 +34,9 @@
         <button type="submit" class="btn btn-sm btn-danger">Delete event</button></form>
     {% endif %}
     <a class="btn btn-sm" href="{% url 'events:list' %}">All events</a>
+    {% if event.creator_id != current_user.userid %}
+      <a class="btn btn-sm" href="{% url 'reports:report' 'event' event.event_id %}?next={{ next_url|urlencode }}">Report</a>
+    {% endif %}
   </div>
 </div>
 
