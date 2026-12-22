@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}{{ p.username }}{% endblock %}
+
+{% block content %}
+<div class="card card-white profile-header">
+  {% include 'includes/avatar.html' with user_id=p.userid username=p.username has_avatar=p.has_avatar size='lg' %}
+  <div class="profile-info">
+    <h1>{{ p.username }}</h1>
+    <p class="profile-meta">This profile is only visible to {{ p.username }}'s friends.</p>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn btn-sm" href="{% url 'reports:report' 'user' p.userid %}?next={{ next_url|urlencode }}">Report</a>
+      {% if relation == 'none' %}
+        <form method="post" action="{% url 'social:send_request' p.userid %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-primary btn-sm">Add friend ↗</button></form>
+      {% elif relation == 'sent' %}
+        <span class="badge badge-warning">⏳ Request sent</span>
+        <form method="post" action="{% url 'social:cancel_request' request_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm">Cancel request</button></form>
+      {% elif relation == 'received' %}
+        <span class="badge badge-primary">Wants to be your friend</span>
+        <form method="post" action="{% url 'social:accept_request' request_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-success btn-sm">Accept</button></form>
+        <form method="post" action="{% url 'social:decline_request' request_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm">Decline</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'social:block' p.userid %}" data-confirm="Block {{ p.username }}? Neither of you will be able to find or contact the other.">{% csrf_token %}
+        <button type="submit" class="btn btn-sm">Block</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}

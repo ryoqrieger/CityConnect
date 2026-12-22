@@ -1,5 +1,5 @@
 DROP TABLE IF EXISTS
-    report, rate_limit, admin_log, notification, user_rating, event_participation, event,
+    user_block, report, rate_limit, admin_log, notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
@@ -41,6 +41,10 @@ CREATE TABLE users (
     avatar_mime   VARCHAR(30),
     is_admin      BOOLEAN      NOT NULL DEFAULT FALSE,
     is_restricted BOOLEAN      NOT NULL DEFAULT FALSE,
+    -- privacy settings (the defaults keep the site behaving as before)
+    profile_visibility VARCHAR(10) NOT NULL DEFAULT 'everyone' CHECK (profile_visibility IN ('everyone', 'friends')),
+    mail_from     VARCHAR(10)  NOT NULL DEFAULT 'friends'  CHECK (mail_from IN ('friends', 'nobody')),
+    searchable    BOOLEAN      NOT NULL DEFAULT TRUE,        -- listed in search and Find People
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     FOREIGN KEY (city_code) REFERENCES city(city_code),
     -- the neighborhood must belong to the selected city
@@ -288,3 +292,15 @@ CREATE TABLE report (
 CREATE UNIQUE INDEX report_one_open_idx ON report (reporter_id, target_type, target_id) WHERE status = 'open';
 CREATE INDEX report_queue_idx  ON report (status, created_at, report_id);     -- the admin queue
 CREATE INDEX report_target_idx ON report (target_type, target_id);            -- reports about the same thing
+
+-- ------------------------------------------------------------
+-- Blocks (quiet and mutual: neither person can find, write to or befriend the other)
+-- ------------------------------------------------------------
+CREATE TABLE user_block (
+    blocker_id INT          NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    blocked_id INT          NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (blocker_id, blocked_id),
+    CHECK (blocker_id <> blocked_id)
+);
+CREATE INDEX user_block_blocked_idx ON user_block (blocked_id);   -- "did they block me?" checks

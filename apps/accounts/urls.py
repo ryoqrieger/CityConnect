@@ -20,5 +20,6 @@ urlpatterns = [
     path('forgot-password/', views.forgot_password, name='forgot_password'),
     path('reset-password/<str:token>/', views.reset_password, name='reset_password'),
     path('change-password/', views.change_password, name='change_password'),
+    path('privacy/', views.privacy, name='privacy'),
     path('neighborhoods/', views.neighborhoods_json, name='neighborhoods'),
 ]

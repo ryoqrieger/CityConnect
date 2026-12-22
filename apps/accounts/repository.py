@@ -1,4 +1,5 @@
 """All SQL for accounts lives here (views never write SQL)."""
+from apps.core.blocking import not_blocked
 from apps.core.db import db_cursor
 
 
@@ -136,6 +137,7 @@ def get_profile(user_id):
     with db_cursor() as cur:
         cur.execute("""
             SELECT u.userid, u.username, u.gender, u.bio, u.created_at, u.is_restricted,
+                   u.profile_visibility, u.mail_from,
                    (u.avatar_data IS NOT NULL) AS has_avatar,
                    c.city_name, n.area_name,
                    (SELECT ROUND(AVG(r.rating), 1) FROM user_rating r WHERE r.ratee_id = u.userid) AS avg_rating,
@@ -223,6 +225,8 @@ _MATCH_BASE = """
     JOIN interest i ON i.interest_id = ui.interest_id
     WHERE u.userid <> %(me)s
       AND NOT u.is_restricted
+      AND u.searchable
+      AND {not_blocked}
       AND {condition}
       AND NOT EXISTS (SELECT 1 FROM friendship f
                       WHERE f.user1_id = LEAST(u.userid, %(me)s) AND f.user2_id = GREATEST(u.userid, %(me)s))
@@ -240,7 +244,7 @@ def get_location(user_id):
 
 
 def count_matches(user_id, condition, param):
-    sql = 'SELECT COUNT(DISTINCT u.userid) AS n ' + _MATCH_BASE.format(condition=condition.replace('%s', '%(loc)s'))
+    sql = 'SELECT COUNT(DISTINCT u.userid) AS n ' + _MATCH_BASE.format(condition=condition.replace('%s', '%(loc)s'), not_blocked=not_blocked('u.userid'))
     with db_cursor() as cur:
         cur.execute(sql, {'me': user_id, 'loc': param})
         return cur.fetchone()['n']
@@ -259,7 +263,7 @@ def find_matches(user_id, condition, param, limit, offset):
                  WHERE r.status = 'pending'
                    AND LEAST(r.sender_id, r.receiver_id) = LEAST(u.userid, %(me)s)
                    AND GREATEST(r.sender_id, r.receiver_id) = GREATEST(u.userid, %(me)s)) AS request_state
-    """ + _MATCH_BASE.format(condition=condition.replace('%s', '%(loc)s')) + """
+    """ + _MATCH_BASE.format(condition=condition.replace('%s', '%(loc)s'), not_blocked=not_blocked('u.userid')) + """
         GROUP BY u.userid
         ORDER BY shared DESC, LOWER(u.username), u.userid
         LIMIT %(limit)s OFFSET %(offset)s
@@ -267,3 +271,16 @@ def find_matches(user_id, condition, param, limit, offset):
     with db_cursor() as cur:
         cur.execute(sql, {'me': user_id, 'loc': param, 'limit': limit, 'offset': offset})
         return cur.fetchall()
+
+
+# --- Privacy settings ---------------------------------------------------------
+def get_privacy(user_id):
+    with db_cursor() as cur:
+        cur.execute('SELECT profile_visibility, mail_from, searchable FROM users WHERE userid = %s', (user_id,))
+        return cur.fetchone()
+
+
+def update_privacy(user_id, profile_visibility, mail_from, searchable):
+    with db_cursor(commit=True) as cur:
+        cur.execute("""UPDATE users SET profile_visibility = %s, mail_from = %s, searchable = %s
+                       WHERE userid = %s""", (profile_visibility, mail_from, searchable, user_id))

@@ -436,7 +436,7 @@ class UpgradeFileTests(DBTestCase):
         self.assertTrue(one("SELECT to_regclass('public.report') AS t")['t'])
 
     def test_the_upgrade_file_never_removes_data(self):
-        body = re.sub(r'--.*', '', UPGRADE).replace('ON DELETE SET NULL', '')
+        body = re.sub(r'--.*', '', UPGRADE).replace('ON DELETE SET NULL', '').replace('ON DELETE CASCADE', '')
         for word in ('TRUNCATE', 'DELETE', 'UPDATE', 'DROP TABLE', 'DROP COLUMN'):
             self.assertNotRegex(body, rf'\b{word}\b', word)
 

@@ -92,7 +92,7 @@ def mark_read(me, mail_id):
 
 def find_user_by_username(username):
     with db_cursor() as cur:
-        cur.execute("""SELECT userid, username, is_restricted FROM users
+        cur.execute("""SELECT userid, username, is_restricted, mail_from FROM users
                        WHERE LOWER(username) = LOWER(%s)""", (username,))
         return cur.fetchone()
 

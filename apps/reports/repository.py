@@ -6,6 +6,7 @@ thing can be deleted afterwards and the administrators still need to see what wa
 """
 from psycopg2 import errors as pg_errors
 
+from apps.core.blocking import not_blocked
 from apps.core.components import REPORT_EXCERPT, REPORT_LABEL
 from apps.core.db import db_cursor
 from apps.core.search import like_pattern
@@ -19,7 +20,13 @@ _MEMBER = "EXISTS (SELECT 1 FROM user_group ug WHERE ug.group_id = {group} AND u
 # them report what they are allowed to see themselves (posts and comments: group members only).
 _TARGETS = {
     'user': """SELECT u.username AS label, u.bio AS excerpt, u.userid AS owner_id, u.username AS owner_name
-               FROM users u WHERE u.userid = %(id)s AND NOT u.is_restricted""",
+               FROM users u
+               WHERE u.userid = %(id)s AND NOT u.is_restricted
+                 AND {NOT_BLOCKED}
+                 AND (u.profile_visibility = 'everyone'
+                      OR (SELECT is_admin FROM users WHERE userid = %(me)s)
+                      OR EXISTS (SELECT 1 FROM friendship f
+                                 WHERE f.user1_id = LEAST(%(me)s, u.userid) AND f.user2_id = GREATEST(%(me)s, u.userid)))""".replace('{NOT_BLOCKED}', not_blocked('u.userid')),
     'post': f"""SELECT 'Post by ' || u.username || ' in ' || g.group_name AS label, p.content AS excerpt,
                        u.userid AS owner_id, u.username AS owner_name
                 FROM grouppost p JOIN grouptable g ON g.group_id = p.group_id JOIN users u ON u.userid = p.userid

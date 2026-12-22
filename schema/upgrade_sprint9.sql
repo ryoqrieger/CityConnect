@@ -34,4 +34,22 @@ ALTER TABLE notification ADD CONSTRAINT notification_notif_type_check
     CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
                           'report_reviewed'));
 
+-- Chunk 2: blocking and privacy ----------------------------------------------
+-- Three privacy settings on every account. The defaults keep today's behaviour:
+-- everyone can see a profile, only friends can mail, and the person is searchable.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_visibility VARCHAR(10) NOT NULL DEFAULT 'everyone'
+    CHECK (profile_visibility IN ('everyone', 'friends'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mail_from VARCHAR(10) NOT NULL DEFAULT 'friends'
+    CHECK (mail_from IN ('friends', 'nobody'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS searchable BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE TABLE IF NOT EXISTS user_block (
+    blocker_id INT          NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    blocked_id INT          NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (blocker_id, blocked_id),
+    CHECK (blocker_id <> blocked_id)
+);
+CREATE INDEX IF NOT EXISTS user_block_blocked_idx ON user_block (blocked_id);   -- "did they block me?" checks
+
 ANALYZE;

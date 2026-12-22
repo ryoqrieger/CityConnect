@@ -11,11 +11,13 @@ from psycopg2 import errors as pg_errors
 
 from apps.accounts import auth, matching, otp, repository, tokens
 from apps.accounts.forms import (ChangePasswordForm, EditProfileForm, ForgotPasswordForm,
-                                 LoginForm, NewPasswordForm, OtpForm, SignupForm)
+                                 LoginForm, NewPasswordForm, OtpForm, PrivacyForm, SignupForm)
+from apps.accounts.privacy import profile_access
 from apps.ratings import repository as ratings_repository
 from apps.social import repository as social_repository
 from apps.core.decorators import login_required_custom, rate_limited
-from apps.core.components import REVIEWS_PER_PAGE, SESSION_FINGERPRINT_KEY
+from apps.core.blocking import is_blocked_between
+from apps.core.components import BLOCKS_PER_PAGE, REVIEWS_PER_PAGE, SESSION_FINGERPRINT_KEY
 from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
 from apps.core.ratelimit import RateLimiter, get_client_ip
 from apps.core.services import services
@@ -321,10 +323,17 @@ def profile(request, user_id=None):
         data = repository.get_profile(user_id)
         if data is None:
             raise Http404('No such user')
-        interests = repository.get_interest_names(user_id)
         is_me = user_id == me['userid']
-        shared = [] if is_me else repository.get_shared_interest_names(me['userid'], user_id)
         relation, request_id = ('self', None) if is_me else social_repository.get_relationship(me['userid'], user_id)
+        blocked = False if is_me else is_blocked_between(me['userid'], user_id)
+        access = profile_access(data, me['userid'], me['is_admin'], relation == 'friends', blocked)
+        if access == 'missing':
+            raise Http404('No such user')       # a block makes the profile look like it does not exist
+        if access == 'limited':
+            return render(request, 'accounts/profile_limited.html', {
+                'p': data, 'relation': relation, 'request_id': request_id, 'next_url': request.get_full_path()})
+        interests = repository.get_interest_names(user_id)
+        shared = [] if is_me else repository.get_shared_interest_names(me['userid'], user_id)
         review_pager = paginate(ratings_repository.count_reviews(user_id), parse_page(request), REVIEWS_PER_PAGE)
         reviews = ratings_repository.list_reviews(user_id, review_pager.per_page, review_pager.offset)
         my_rating = None if is_me else ratings_repository.get_my_rating(me['userid'], user_id)
@@ -432,3 +441,25 @@ def similar_interests(request):
         'querystring': f'scope={strategy.scope}',
         'next_url': request.get_full_path(),
     })
+
+
+# --- Privacy and blocked people -------------------------------------------------
+@login_required_custom
+@require_http_methods(['GET', 'POST'])
+def privacy(request):
+    me = request.current_user['userid']
+    try:
+        form = PrivacyForm(request.POST or None, initial=repository.get_privacy(me))
+        if request.method == 'POST' and form.is_valid():
+            repository.update_privacy(me, form.cleaned_data['profile_visibility'], form.cleaned_data['mail_from'],
+                                      form.cleaned_data['searchable'])
+            messages.success(request, 'Your privacy settings were saved.')
+            return redirect('accounts:privacy')
+        pager = paginate(social_repository.count_blocks(me), parse_page(request), BLOCKS_PER_PAGE)
+        blocked = social_repository.list_blocks(me, pager.per_page, pager.offset)
+    except Exception:
+        logger.exception('Could not load or save the privacy settings')
+        messages.error(request, 'Something went wrong. Please try again.')
+        return redirect('accounts:dashboard')
+    return render(request, 'accounts/privacy.html', {
+        'form': form, 'blocked': blocked, 'pager': pager, 'querystring': querystring_without_page(request)})

@@ -18,7 +18,7 @@ DB_TABLES = (
     'friendship', 'friendrequest', 'mail',
     'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
     'event', 'event_participation', 'user_rating', 'notification',
-    'admin_log', 'rate_limit', 'report',
+    'admin_log', 'rate_limit', 'report', 'user_block',
 )
 # Tables created by Django itself (`migrate` and `createcachetable`)
 DJANGO_TABLES = ('django_session', 'django_cache')
@@ -134,3 +134,11 @@ REPORT_RATE_MAX = 10            # reports a person may file ...
 REPORT_RATE_WINDOW = 86400      # ... per this many seconds (one day)
 REPORT_EXCERPT = 300            # characters of the reported text that are saved with the report
 REPORT_LABEL = 150              # characters of the reported thing's name that are saved with the report
+
+# --- Blocking and privacy ----------------------------------------------------
+BLOCK_RATE_MAX = 30        # blocks per person ...
+BLOCK_RATE_WINDOW = 3600   # ... per this many seconds (one hour)
+BLOCK_LIST_MAX = 500       # most people one account can keep blocked
+BLOCKS_PER_PAGE = 10
+PROFILE_VISIBILITY_CHOICES = (('everyone', 'Everyone on CityConnect'), ('friends', 'My friends only'))
+MAIL_FROM_CHOICES = (('friends', 'My friends'), ('nobody', 'Nobody'))

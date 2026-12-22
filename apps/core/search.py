@@ -1,4 +1,6 @@
-"""SQL for search. Restricted accounts are never listed and private groups only to their members."""
+"""SQL for search. Restricted accounts, blocked pairs and people who switched search off (unless they are friends)
+are never listed, and private groups only to their members."""
+from apps.core.blocking import not_blocked
 from apps.core.db import db_cursor
 
 
@@ -11,11 +13,17 @@ def like_pattern(text):
 # The three places a name can match (username, neighbourhood, city) are three small separate
 # searches joined with UNION. Each one can use its own index (the username one uses the
 # pg_trgm index), which a single OR across joined tables cannot.
+# my friends are collected once, then each candidate is tested against that small set
+_IS_FRIEND = """u.userid IN (SELECT user2_id FROM friendship WHERE user1_id = %(me)s
+                             UNION ALL SELECT user1_id FROM friendship WHERE user2_id = %(me)s)"""
+
 _PEOPLE_FROM = """
     FROM users u
     LEFT JOIN city c ON c.city_code = u.city_code
     LEFT JOIN neighborhood n ON n.postal_code = u.postal_code AND n.city_code = u.city_code
     WHERE NOT u.is_restricted AND u.userid <> %(me)s
+      AND {NOT_BLOCKED}
+      AND (u.searchable OR {IS_FRIEND})
       AND u.userid IN (
             SELECT userid FROM users WHERE username ILIKE %(contains)s
             UNION
@@ -25,7 +33,7 @@ _PEOPLE_FROM = """
             SELECT un.userid FROM neighborhood nn
               JOIN users un ON un.postal_code = nn.postal_code AND un.city_code = nn.city_code
              WHERE nn.area_name ILIKE %(contains)s)
-"""
+""".replace('{NOT_BLOCKED}', not_blocked('u.userid')).replace('{IS_FRIEND}', _IS_FRIEND)
 
 _GROUPS_FROM = """
     FROM grouptable g

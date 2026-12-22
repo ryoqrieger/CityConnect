@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Privacy and blocked people{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>Privacy and blocked people</h1></div>
+<div class="card card-white mb-4">
+  <h3>Who can see and reach you</h3>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include 'includes/form_errors.html' %}
+    <div class="form-group">
+      <span class="form-label" id="visibility-label">{{ form.profile_visibility.label }}</span>
+      <div class="chip-group" role="radiogroup" aria-labelledby="visibility-label">
+        {% for option in form.profile_visibility %}
+          <label class="chip">
+            <input type="radio" name="{{ option.data.name }}" value="{{ option.data.value }}"{% if option.data.selected %} checked{% endif %}>
+            <span>{{ option.choice_label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {% for error in form.profile_visibility.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      <p class="form-hint">Others still see your name and photo, and can send you a friend request.</p>
+    </div>
+    <div class="form-group">
+      <span class="form-label" id="mail-label">{{ form.mail_from.label }}</span>
+      <div class="chip-group" role="radiogroup" aria-labelledby="mail-label">
+        {% for option in form.mail_from %}
+          <label class="chip">
+            <input type="radio" name="{{ option.data.name }}" value="{{ option.data.value }}"{% if option.data.selected %} checked{% endif %}>
+            <span>{{ option.choice_label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {% for error in form.mail_from.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+      <p class="form-hint">Mail you already have stays in your folders either way.</p>
+    </div>
+    <div class="form-group">
+      <label class="check-row">{{ form.searchable }} <span>{{ form.searchable.label }}</span></label>
+      <p class="form-hint">{{ form.searchable.help_text }}</p>
+    </div>
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </form>
+</div>
+
+<div class="card card-white">
+  <h3>Blocked people{% if pager.total %} <span class="text-muted">({{ pager.total }})</span>{% endif %}</h3>
+  <p class="form-hint">Blocking is quiet: they are not told. You stop being friends, and neither of you can find, mail or rate the other. Shared groups and events stay as they are.</p>
+  {% if blocked %}
+    <table class="data-table">
+      <thead><tr><th>Person</th><th>Blocked on</th><th></th></tr></thead>
+      <tbody>
+        {% for b in blocked %}
+          <tr>
+            <td><span class="table-user">{% include 'includes/avatar.html' with user_id=b.userid username=b.username has_avatar=b.has_avatar size='sm' %}<strong>{{ b.username }}</strong></span></td>
+            <td>{{ b.created_at|date:"M j, Y" }}</td>
+            <td><form method="post" action="{% url 'social:unblock' b.userid %}">{% csrf_token %}
+              <button type="submit" class="btn btn-sm">Unblock</button></form></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
+  {% else %}
+    <p class="text-muted">You have not blocked anyone. Use the Block button on someone's profile.</p>
+  {% endif %}
+</div>
+{% endblock %}

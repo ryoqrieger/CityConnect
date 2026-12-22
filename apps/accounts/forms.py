@@ -6,8 +6,8 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.accounts import avatars, repository
-from apps.core.components import (BIO_MAX_LENGTH, GENDER_CHOICES, OTP_LENGTH, USERNAME_MAX_LENGTH,
-                                  USERNAME_MIN_LENGTH)
+from apps.core.components import (BIO_MAX_LENGTH, GENDER_CHOICES, MAIL_FROM_CHOICES, OTP_LENGTH,
+                                  PROFILE_VISIBILITY_CHOICES, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH)
 from apps.core.forms import StyledFormMixin
 
 
@@ -178,3 +178,17 @@ class ChangePasswordForm(NewPasswordForm):
         widget=forms.PasswordInput(attrs={'autocomplete': 'current-password', 'autofocus': True}),
         error_messages={'required': 'Please enter your current password.'})
     field_order = ['current_password', 'password', 'password2']
+
+
+class PrivacyForm(StyledFormMixin, forms.Form):
+    profile_visibility = forms.ChoiceField(
+        label='Who can see your full profile?', choices=PROFILE_VISIBILITY_CHOICES, widget=forms.RadioSelect,
+        error_messages={'required': 'Please choose who can see your profile.',
+                        'invalid_choice': 'Please choose who can see your profile.'})
+    mail_from = forms.ChoiceField(
+        label='Who can send you mail?', choices=MAIL_FROM_CHOICES, widget=forms.RadioSelect,
+        error_messages={'required': 'Please choose who can send you mail.',
+                        'invalid_choice': 'Please choose who can send you mail.'})
+    searchable = forms.BooleanField(
+        label='Show me in search and Find People', required=False,
+        help_text='Friends can always find each other, even when this is off.')

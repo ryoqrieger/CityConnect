@@ -1,4 +1,5 @@
 """All SQL for ratings. One rating per (rater, person rated); saving again edits it."""
+from apps.core.blocking import is_blocked_between
 from apps.core.db import db_cursor
 
 
@@ -29,7 +30,7 @@ def get_my_rating(me, ratee_id):
 def rating_blocker(me, ratee_id, now):
     """
     Why I may not rate this person, or None when I may:
-    'missing', 'self', 'restricted', 'not_eligible'.
+    'missing', 'self', 'restricted', 'blocked', 'not_eligible'.
     Allowed: friends, and people I went to an event (that has already taken place) with.
     """
     if me == ratee_id:
@@ -41,6 +42,9 @@ def rating_blocker(me, ratee_id, now):
             return 'missing'
         if row['is_restricted']:
             return 'restricted'
+    if is_blocked_between(me, ratee_id):
+        return 'blocked'
+    with db_cursor() as cur:
         cur.execute("""
             SELECT EXISTS (SELECT 1 FROM friendship
                            WHERE user1_id = LEAST(%(me)s, %(them)s) AND user2_id = GREATEST(%(me)s, %(them)s))

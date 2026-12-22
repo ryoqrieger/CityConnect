@@ -39,6 +39,8 @@ def rate(request, user_id):
         logger.exception('Could not open the rating page')
         messages.error(request, GENERIC_ERROR)
         return redirect('accounts:dashboard')
+    if blocker == 'blocked':
+        raise Http404('No such user')       # same as the profile page: a block makes the person look absent
     if blocker:
         messages.error(request, BLOCKED[blocker])
         return redirect('accounts:user_profile', user_id=user_id)

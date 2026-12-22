@@ -5,8 +5,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST, require_safe
 
 from apps.accounts.auth import safe_next_url
-from apps.core.components import FRIENDS_PER_PAGE, REQUESTS_PER_PAGE
+from apps.core.components import BLOCK_RATE_MAX, BLOCK_RATE_WINDOW, FRIENDS_PER_PAGE, REQUESTS_PER_PAGE
 from apps.core.decorators import login_required_custom
+from apps.core.ratelimit import hit_fixed_window
 from apps.core.utils import paginate, parse_page
 from apps.notifications.services import notify
 from apps.social import repository
@@ -17,6 +18,7 @@ SEND_MESSAGES = {
     'self': (messages.error, 'You cannot send a friend request to yourself.'),
     'missing': (messages.error, 'That person could not be found.'),
     'restricted': (messages.error, 'You cannot send a request to that account.'),
+    'blocked': (messages.error, 'You cannot send a request to that account.'),
     'friends': (messages.info, 'You are already friends.'),
     'pending': (messages.info, 'A friend request between you two is already waiting.'),
 }
@@ -137,3 +139,50 @@ def manage_requests(request):
 @require_safe
 def sent_requests(request):
     return _requests_page(request, 'sent')
+
+
+# --- Blocking -----------------------------------------------------------------
+BLOCK_MESSAGES = {
+    'self': (messages.error, 'You cannot block yourself.'),
+    'missing': (messages.error, 'That person could not be found.'),
+    'already': (messages.info, 'You have already blocked that person.'),
+    'limit': (messages.error, 'Your block list is full. Unblock someone first.'),
+}
+
+
+@login_required_custom
+@require_POST
+def block(request, user_id):
+    me = request.current_user['userid']
+    try:
+        if user_id != me and not hit_fixed_window('block', str(me), BLOCK_RATE_MAX, BLOCK_RATE_WINDOW):
+            messages.error(request, 'You are blocking people too fast. Please try again later.')
+            return redirect('accounts:privacy')
+        outcome = repository.block_user(me, user_id)
+    except Exception:
+        logger.exception('Could not block that person')
+        messages.error(request, 'Something went wrong. Please try again.')
+    else:
+        if outcome == 'blocked':
+            messages.success(request, 'Blocked. You two can no longer find or contact each other.')
+        else:
+            level, text = BLOCK_MESSAGES[outcome]
+            level(request, text)
+    # the profile no longer opens after a block, so always land on the privacy page
+    return redirect('accounts:privacy')
+
+
+@login_required_custom
+@require_POST
+def unblock(request, user_id):
+    try:
+        removed = repository.unblock_user(request.current_user['userid'], user_id)
+    except Exception:
+        logger.exception('Could not unblock that person')
+        messages.error(request, 'Something went wrong. Please try again.')
+    else:
+        if removed:
+            messages.success(request, 'Unblocked. Friendships and requests are not restored.')
+        else:
+            messages.info(request, 'That person is not on your block list.')
+    return redirect('accounts:privacy')
