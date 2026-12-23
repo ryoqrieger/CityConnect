@@ -28,7 +28,7 @@
   {% if group.description %}<p class="group-desc">{{ group.description }}</p>{% endif %}
   <div class="flex flex-wrap gap-1 mb-2">{% for name in group.interests %}<span class="badge">{{ name }}</span>{% endfor %}</div>
   <p class="profile-meta">👥 {{ group.member_count }} member{{ group.member_count|pluralize }}
-    {% if group.creator %}· created by {{ group.creator }}{% endif %} · {{ group.created_at|date:"M j, Y" }}</p>
+    {% if group.creator %}· created by {{ group.creator }}{% else %}· created by a deleted account{% endif %} · {{ group.created_at|date:"M j, Y" }}</p>
 </div>
 
 {% if not is_member %}

@@ -3,12 +3,26 @@ from apps.core.blocking import not_blocked
 from apps.core.db import db_cursor
 
 
+def pw_fp(prefix=''):
+    """
+    SQL for the session fingerprint: it changes when the password changes AND when the person uses
+    "sign out everywhere" (session_epoch goes up). Epoch 0 gives exactly the plain password fingerprint,
+    so existing sessions keep working when this is first deployed.
+    """
+    return (f"LEFT(md5({prefix}password || CASE WHEN {prefix}session_epoch = 0 THEN '' "
+            f"ELSE ':' || {prefix}session_epoch END), 12)")
+
+
+PW_FP = pw_fp()
+PW_FP_USERS = pw_fp('u.')
+
+
 def get_session_user(user_id):
     """User row + unread counts for the sidebar, or None."""
     with db_cursor() as cur:
-        cur.execute("""
+        cur.execute(f"""
             SELECT u.userid, u.username, u.is_admin, u.is_restricted,
-                   LEFT(md5(u.password), 12) AS pw_fp,
+                   {PW_FP_USERS} AS pw_fp,
                    (SELECT COUNT(*) FROM mail m
                      WHERE m.receiver_id = u.userid AND NOT m.is_read
                        AND m.receiver_binned_at IS NULL AND NOT m.receiver_purged) AS unread_mail,
@@ -23,9 +37,9 @@ def get_session_user(user_id):
 def get_user_for_login(username):
     """Look a user up by username (any letter case) for sign-in."""
     with db_cursor() as cur:
-        cur.execute("""
+        cur.execute(f"""
             SELECT userid, username, password, is_admin, is_restricted,
-                   LEFT(md5(password), 12) AS pw_fp
+                   {PW_FP} AS pw_fp
             FROM users
             WHERE LOWER(username) = LOWER(%s)
         """, (username,))
@@ -89,10 +103,10 @@ def create_user(username, email, gender, password_hash, city_code, postal_code, 
     Raises psycopg2.errors.UniqueViolation if the username/email was taken meanwhile.
     """
     with db_cursor(commit=True) as cur:
-        cur.execute("""
+        cur.execute(f"""
             INSERT INTO users (username, email, gender, password, city_code, postal_code)
             VALUES (%s, %s, %s, %s, %s, %s)
-            RETURNING userid, username, LEFT(md5(password), 12) AS pw_fp
+            RETURNING userid, username, {PW_FP} AS pw_fp
         """, (username, email, gender, password_hash, city_code, postal_code))
         user = cur.fetchone()
         cur.executemany('INSERT INTO user_interest (userid, interest_id) VALUES (%s, %s)',
@@ -103,14 +117,14 @@ def create_user(username, email, gender, password_hash, city_code, postal_code, 
 # --- Passwords ----------------------------------------------------------------
 def get_user_by_email(email):
     with db_cursor() as cur:
-        cur.execute("""SELECT userid, username, email, LEFT(md5(password), 12) AS pw_fp
+        cur.execute(f"""SELECT userid, username, email, {PW_FP} AS pw_fp
                        FROM users WHERE LOWER(email) = LOWER(%s)""", (email,))
         return cur.fetchone()
 
 
 def get_user_for_reset(user_id):
     with db_cursor() as cur:
-        cur.execute("""SELECT userid, username, LEFT(md5(password), 12) AS pw_fp
+        cur.execute(f"""SELECT userid, username, {PW_FP} AS pw_fp
                        FROM users WHERE userid = %s""", (user_id,))
         return cur.fetchone()
 
@@ -125,8 +139,8 @@ def get_password_hash(user_id):
 def update_password(user_id, password_hash):
     """Save the new hash; returns the new session fingerprint."""
     with db_cursor(commit=True) as cur:
-        cur.execute("""UPDATE users SET password = %s WHERE userid = %s
-                       RETURNING LEFT(md5(password), 12) AS pw_fp""", (password_hash, user_id))
+        cur.execute(f"""UPDATE users SET password = %s WHERE userid = %s
+                       RETURNING {PW_FP} AS pw_fp""", (password_hash, user_id))
         row = cur.fetchone()
         return row['pw_fp'] if row else None
 

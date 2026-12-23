@@ -122,4 +122,4 @@ class ChangePasswordTests(DBTestCase):
         self.assertEqual(c.post('/change-password/', {}).status_code, 403)
 
     def test_sidebar_settings_link_resolves(self):
-        self.assertIn(b'href="/change-password/"', self.client.get('/dashboard/').content)
+        self.assertIn(b'href="/settings/"', self.client.get('/dashboard/').content)

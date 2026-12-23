@@ -49,3 +49,34 @@ class EmailService:
             f'Hi {username},\n\nUse this link to choose a new password:\n{link}\n\n'
             f'It works once and expires in {minutes} minutes. If you did not ask for this, '
             f'ignore this email; your password stays the same.\n\n- CityConnect')
+
+    # --- Account settings -------------------------------------------------------
+    def send_email_change_code(self, to_email, username, code, minutes):
+        self.adapter.send(
+            to_email, 'Confirm your new CityConnect email',
+            f'Hi {username},\n\n'
+            f'Use this code to confirm that this address is your new CityConnect email: {code}\n\n'
+            f'It is valid for {minutes} minutes. If you did not ask for this, you can ignore this email; '
+            f'nothing changes until the code is entered.\n\n- CityConnect')
+
+    def send_email_change_requested(self, to_email, username, masked_new_email):
+        self.adapter.send(
+            to_email, 'Someone asked to change your CityConnect email',
+            f'Hi {username},\n\nA request was made to change the email on your account to '
+            f'{masked_new_email}. Nothing changes until a code sent to that address is entered, and '
+            f'this address stays your email until then.\n\n'
+            f'If this was not you, change your password right away and use "Sign out everywhere" '
+            f'in Settings.\n\n- CityConnect')
+
+    def send_email_changed(self, to_email, username, masked_new_email):
+        self.adapter.send(
+            to_email, 'Your CityConnect email was changed',
+            f'Hi {username},\n\nThe email on your CityConnect account is now {masked_new_email}. '
+            f'This address no longer receives messages from the site.\n\n'
+            f'If this was not you, contact an administrator.\n\n- CityConnect')
+
+    def send_account_deleted(self, to_email, username):
+        self.adapter.send(
+            to_email, 'Your CityConnect account was deleted',
+            f'Hi {username},\n\nYour CityConnect account and the things that belonged to it were '
+            f'deleted, as you asked. We are sorry to see you go.\n\n- CityConnect')

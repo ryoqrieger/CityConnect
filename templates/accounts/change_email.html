@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Change Email{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="card card-white">
+    <h1>Change email</h1>
+    <p class="text-muted">Your email is now {{ current_email }}. We send a 6-digit code to the new address, and nothing changes until you enter it.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form_errors.html' %}
+      {% include 'includes/form_field.html' with field=form.new_email %}
+      {% include 'includes/password_field.html' with field=form.password %}
+      <button type="submit" class="btn btn-primary btn-block">Send me a code ↗</button>
+    </form>
+    <p class="auth-links"><a href="{% url 'accounts:settings' %}">Back to settings</a></p>
+  </div>
+</div>
+{% endblock %}

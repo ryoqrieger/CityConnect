@@ -1,5 +1,5 @@
 DROP TABLE IF EXISTS
-    user_block, report, rate_limit, admin_log, notification, user_rating, event_participation, event,
+    email_change, user_block, report, rate_limit, admin_log, notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
@@ -45,6 +45,7 @@ CREATE TABLE users (
     profile_visibility VARCHAR(10) NOT NULL DEFAULT 'everyone' CHECK (profile_visibility IN ('everyone', 'friends')),
     mail_from     VARCHAR(10)  NOT NULL DEFAULT 'friends'  CHECK (mail_from IN ('friends', 'nobody')),
     searchable    BOOLEAN      NOT NULL DEFAULT TRUE,        -- listed in search and Find People
+    session_epoch INT          NOT NULL DEFAULT 0,           -- raised by "sign out everywhere": ends every session at once
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     FOREIGN KEY (city_code) REFERENCES city(city_code),
     -- the neighborhood must belong to the selected city
@@ -228,7 +229,7 @@ CREATE TABLE notification (
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
                     CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                          'report_reviewed')),
+                          'report_reviewed', 'event_cancelled')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,
@@ -304,3 +305,14 @@ CREATE TABLE user_block (
     CHECK (blocker_id <> blocked_id)
 );
 CREATE INDEX user_block_blocked_idx ON user_block (blocked_id);   -- "did they block me?" checks
+
+-- ------------------------------------------------------------
+-- Email change (one waiting request per person; the new address must prove itself with a code)
+-- ------------------------------------------------------------
+CREATE TABLE email_change (
+    userid     INT PRIMARY KEY REFERENCES users(userid) ON DELETE CASCADE,
+    new_email  VARCHAR(100) NOT NULL,
+    code_hash  VARCHAR(64)  NOT NULL,        -- the code itself is never stored
+    expires_at TIMESTAMPTZ  NOT NULL,
+    sent_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);

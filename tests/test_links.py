@@ -6,8 +6,8 @@ from django.test import Client
 from tests.base import DBTestCase, befriend, login, make_event, make_group, make_post, make_user
 
 SIDEBAR = ['/dashboard/', '/find-people/', '/notifications/', '/groups/', '/events/', '/social/friends/',
-           '/social/requests/', '/mail/inbox/', '/profile/', '/change-password/', '/about/']
-PAGES = SIDEBAR + ['/', '/login/', '/signup/', '/forgot-password/', '/groups/new/', '/mail/compose/', '/mail/sent/',
+           '/social/requests/', '/mail/inbox/', '/profile/', '/settings/', '/about/']
+PAGES = SIDEBAR + ['/change-password/', '/settings/email/', '/settings/delete/', '/privacy/', '/', '/login/', '/signup/', '/forgot-password/', '/groups/new/', '/mail/compose/', '/mail/sent/',
                    '/mail/bin/', '/search/?q=ri', '/search/?q=ri&type=people', '/events/?tab=past']
 ADMIN_PAGES = ['/admin-panel/', '/admin-panel/users/', '/admin-panel/groups/', '/admin-panel/events/',
                '/admin-panel/posts/', '/admin-panel/comments/', '/admin-panel/ratings/', '/admin-panel/activity/']

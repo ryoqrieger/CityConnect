@@ -1,0 +1,154 @@
+"""SQL for the account settings pages: the account summary, sign out everywhere, data download and deletion."""
+from apps.core.db import db_cursor
+
+
+def get_account(user_id):
+    """What the Settings page shows: the person's own email (never shown to anyone else) and sign-up date."""
+    with db_cursor() as cur:
+        cur.execute("""SELECT userid, username, email, is_admin, created_at, profile_visibility, mail_from, searchable
+                       FROM users WHERE userid = %s""", (user_id,))
+        return cur.fetchone()
+
+
+def sign_out_everywhere(user_id):
+    """Raise the session counter: every session signed before now stops working."""
+    with db_cursor(commit=True) as cur:
+        cur.execute('UPDATE users SET session_epoch = session_epoch + 1 WHERE userid = %s', (user_id,))
+
+
+# --- Deleting an account -------------------------------------------------------
+def delete_summary(user_id, now):
+    """Counts of what deleting the account would remove or keep, for the confirmation page."""
+    with db_cursor() as cur:
+        cur.execute("""
+            SELECT
+              (SELECT COUNT(*) FROM mail WHERE sender_id = %(u)s OR receiver_id = %(u)s)          AS mail,
+              (SELECT COUNT(*) FROM grouppost WHERE userid = %(u)s)                                AS posts,
+              (SELECT COUNT(*) FROM groupcomment WHERE userid = %(u)s)                             AS comments,
+              (SELECT COUNT(*) FROM friendship WHERE %(u)s IN (user1_id, user2_id))                AS friends,
+              (SELECT COUNT(*) FROM user_rating WHERE rater_id = %(u)s OR ratee_id = %(u)s)        AS ratings,
+              (SELECT COUNT(*) FROM event WHERE creator_id = %(u)s)                                AS events,
+              (SELECT COUNT(DISTINCT p.userid) FROM event e JOIN event_participation p ON p.event_id = e.event_id
+                WHERE e.creator_id = %(u)s AND p.userid <> %(u)s
+                  AND (e.event_date + e.event_time) >= %(now)s)                                    AS attendees_told,
+              (SELECT COUNT(*) FROM grouptable WHERE created_by = %(u)s)                           AS groups_kept,
+              (SELECT COUNT(*) FROM user_group WHERE userid = %(u)s)                               AS memberships
+        """, {'u': user_id, 'now': now})
+        return cur.fetchone()
+
+
+def delete_account(user_id, now):
+    """
+    Delete the account in ONE transaction; the database's ON DELETE rules remove the person's mail (both
+    sides), posts, comments, friendships, ratings, events they created and so on. Groups they created
+    stay (the creator becomes empty).
+
+    Returns {'status': 'missing'} or {'status': 'last_admin'} (nothing changed), or
+    {'status': 'deleted', 'username', 'email', 'cancelled': [{'event_name', 'attendee_ids'}, ...]} where
+    `cancelled` are the upcoming events whose attendees should be told.
+    """
+    with db_cursor(commit=True) as cur:
+        cur.execute('SELECT username, email, is_admin FROM users WHERE userid = %s FOR UPDATE', (user_id,))
+        user = cur.fetchone()
+        if user is None:
+            return {'status': 'missing'}
+        if user['is_admin']:
+            # lock every other admin row, so two admins deleting themselves at once cannot both succeed
+            cur.execute("""SELECT userid FROM users
+                           WHERE is_admin AND NOT is_restricted AND userid <> %s FOR UPDATE""", (user_id,))
+            if not cur.fetchall():
+                return {'status': 'last_admin'}
+        cur.execute("""SELECT e.event_id, e.event_name, p.userid
+                       FROM event e JOIN event_participation p ON p.event_id = e.event_id
+                       WHERE e.creator_id = %s AND p.userid <> %s AND (e.event_date + e.event_time) >= %s
+                       ORDER BY e.event_id, p.userid""", (user_id, user_id, now))
+        events = {}
+        for row in cur.fetchall():
+            events.setdefault(row['event_id'], {'event_name': row['event_name'], 'attendee_ids': []})
+            events[row['event_id']]['attendee_ids'].append(row['userid'])
+        cur.execute('DELETE FROM users WHERE userid = %s', (user_id,))
+        return {'status': 'deleted', 'username': user['username'], 'email': user['email'],
+                'cancelled': list(events.values())}
+
+
+# --- Download my data ----------------------------------------------------------
+def _all(cur, sql, params):
+    cur.execute(sql, params)
+    return [dict(r) for r in cur.fetchall()]
+
+
+def export_data(user_id):
+    """
+    Everything the person created or owns, as plain data for a JSON file. It holds other people only by
+    username: never their email, and never this person's password hash or photo.
+    """
+    p = {'u': user_id}
+    with db_cursor() as cur:
+        cur.execute("""SELECT u.username, u.email, u.gender, u.bio, u.created_at, u.profile_visibility, u.mail_from,
+                              u.searchable, (u.avatar_data IS NOT NULL) AS has_photo, c.city_name, n.area_name
+                       FROM users u LEFT JOIN city c ON c.city_code = u.city_code
+                            LEFT JOIN neighborhood n ON n.postal_code = u.postal_code AND n.city_code = u.city_code
+                       WHERE u.userid = %(u)s""", p)
+        row = cur.fetchone()
+        account = {'username': row['username'], 'email': row['email'], 'gender': row['gender'],
+                   'city': row['city_name'], 'neighborhood': row['area_name'], 'bio': row['bio'],
+                   'joined': row['created_at'], 'has_photo': row['has_photo'],
+                   'privacy': {'profile_visibility': row['profile_visibility'], 'mail_from': row['mail_from'],
+                               'searchable': row['searchable']}}
+        return {
+            'account': account,
+            'interests': [r['interest_name'] for r in _all(
+                cur, """SELECT i.interest_name FROM user_interest ui JOIN interest i ON i.interest_id = ui.interest_id
+                        WHERE ui.userid = %(u)s ORDER BY i.interest_name""", p)],
+            'friends': _all(cur, """SELECT u.username, f.created_at AS since
+                                    FROM friendship f JOIN users u ON u.userid = CASE WHEN f.user1_id = %(u)s
+                                                                                     THEN f.user2_id ELSE f.user1_id END
+                                    WHERE %(u)s IN (f.user1_id, f.user2_id) ORDER BY u.username""", p),
+            'friend_requests_waiting': _all(
+                cur, """SELECT CASE WHEN r.sender_id = %(u)s THEN 'sent' ELSE 'received' END AS direction,
+                               u.username AS other_person, r.request_time AS date
+                        FROM friendrequest r JOIN users u ON u.userid = CASE WHEN r.sender_id = %(u)s
+                                                                           THEN r.receiver_id ELSE r.sender_id END
+                        WHERE r.status = 'pending' AND %(u)s IN (r.sender_id, r.receiver_id)
+                        ORDER BY r.request_time""", p),
+            'blocked_people': _all(cur, """SELECT u.username, b.created_at AS blocked_on
+                                           FROM user_block b JOIN users u ON u.userid = b.blocked_id
+                                           WHERE b.blocker_id = %(u)s ORDER BY b.created_at""", p),
+            'groups': _all(cur, """SELECT g.group_name AS group, ug.role, ug.joined_at AS joined,
+                                          (g.created_by = %(u)s) AS created_by_me
+                                   FROM user_group ug JOIN grouptable g ON g.group_id = ug.group_id
+                                   WHERE ug.userid = %(u)s ORDER BY ug.joined_at""", p),
+            'posts': _all(cur, """SELECT g.group_name AS group, p.content, p.post_time AS posted
+                                  FROM grouppost p JOIN grouptable g ON g.group_id = p.group_id
+                                  WHERE p.userid = %(u)s ORDER BY p.post_time""", p),
+            'comments': _all(cur, """SELECT g.group_name AS group, c.content, c.comment_time AS commented
+                                     FROM groupcomment c JOIN grouppost p ON p.post_id = c.post_id
+                                          JOIN grouptable g ON g.group_id = p.group_id
+                                     WHERE c.userid = %(u)s ORDER BY c.comment_time""", p),
+            'events_created': _all(cur, """SELECT e.event_name AS name, e.event_description AS description,
+                                                  e.event_date AS date, e.event_time AS time, g.group_name AS group
+                                           FROM event e JOIN grouptable g ON g.group_id = e.group_id
+                                           WHERE e.creator_id = %(u)s ORDER BY e.event_date, e.event_time""", p),
+            'events_joined': _all(cur, """SELECT e.event_name AS name, e.event_date AS date, e.event_time AS time,
+                                                 g.group_name AS group
+                                          FROM event_participation ep JOIN event e ON e.event_id = ep.event_id
+                                               JOIN grouptable g ON g.group_id = e.group_id
+                                          WHERE ep.userid = %(u)s ORDER BY e.event_date, e.event_time""", p),
+            'ratings_given': _all(cur, """SELECT u.username AS rated_person, r.rating, r.comments, r.created_at AS date
+                                          FROM user_rating r JOIN users u ON u.userid = r.ratee_id
+                                          WHERE r.rater_id = %(u)s ORDER BY r.created_at""", p),
+            'ratings_received': _all(cur, """SELECT u.username AS from_person, r.rating, r.comments, r.created_at AS date
+                                             FROM user_rating r JOIN users u ON u.userid = r.rater_id
+                                             WHERE r.ratee_id = %(u)s ORDER BY r.created_at""", p),
+            'mail_sent': _all(cur, """SELECT u.username AS to_person, m.subject, m.body, m.sent_at AS date
+                                      FROM mail m JOIN users u ON u.userid = m.receiver_id
+                                      WHERE m.sender_id = %(u)s AND NOT m.sender_purged ORDER BY m.sent_at""", p),
+            'mail_received': _all(cur, """SELECT u.username AS from_person, m.subject, m.body, m.sent_at AS date
+                                          FROM mail m JOIN users u ON u.userid = m.sender_id
+                                          WHERE m.receiver_id = %(u)s AND NOT m.receiver_purged ORDER BY m.sent_at""", p),
+            'notifications': _all(cur, """SELECT notif_type AS type, message, is_read, created_at AS date
+                                          FROM notification WHERE recipient_id = %(u)s ORDER BY created_at""", p),
+            'reports_filed': _all(cur, """SELECT target_type, target_label AS about, reason, details, status,
+                                                 created_at AS date
+                                          FROM report WHERE reporter_id = %(u)s ORDER BY created_at""", p),
+        }

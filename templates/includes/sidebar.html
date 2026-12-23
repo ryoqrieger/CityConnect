@@ -20,7 +20,7 @@
 {% url 'accounts:dashboard' as dashboard_url %}
 {% url 'accounts:similar_interests' as matches_url %}
 {% url 'accounts:profile' as profile_url %}
-{% url 'accounts:change_password' as password_url %}
+{% url 'accounts:settings' as settings_url %}
 {% url 'groups:list' as groups_url %}
 {% url 'events:list' as events_url %}
 {% url 'social:friends' as friends_url %}
@@ -68,7 +68,7 @@
       <div class="nav-group">
         <span class="nav-group-title">Account</span>
         {% include 'includes/nav_item.html' with num='09' label='My Profile' url=profile_url color='purple' match_view='accounts:profile' match_view2='accounts:edit_profile' %}
-        {% include 'includes/nav_item.html' with num='10' label='Settings' url=password_url color='yellow' match_view='accounts:change_password' %}
+        {% include 'includes/nav_item.html' with num='10' label='Settings' url=settings_url color='yellow' is_active=settings_active %}
         {% include 'includes/nav_item.html' with num='11' label='About' url=about_url color='blue' match_view='core:about' %}
         {% if current_user.is_admin %}
           {% include 'includes/nav_item.html' with num='12' label='Admin' url=admin_url color='orange' match_app='adminpanel' %}

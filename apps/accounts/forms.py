@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.accounts import avatars, repository
-from apps.core.components import (BIO_MAX_LENGTH, GENDER_CHOICES, MAIL_FROM_CHOICES, OTP_LENGTH,
+from apps.core.components import (BIO_MAX_LENGTH, EMAIL_MAX_LENGTH, GENDER_CHOICES, MAIL_FROM_CHOICES, OTP_LENGTH,
                                   PROFILE_VISIBILITY_CHOICES, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH)
 from apps.core.forms import StyledFormMixin
 
@@ -192,3 +192,48 @@ class PrivacyForm(StyledFormMixin, forms.Form):
     searchable = forms.BooleanField(
         label='Show me in search and Find People', required=False,
         help_text='Friends can always find each other, even when this is off.')
+
+
+class ChangeEmailForm(StyledFormMixin, forms.Form):
+    new_email = forms.EmailField(
+        label='New email address', max_length=EMAIL_MAX_LENGTH,
+        widget=forms.EmailInput(attrs={'autocomplete': 'email', 'autofocus': True}),
+        error_messages={'required': 'Please enter your new email address.'})
+    password = forms.CharField(
+        label='Your password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
+        error_messages={'required': 'Please enter your password.'})
+
+    def __init__(self, *args, current_email='', **kwargs):
+        super().__init__(*args, **kwargs)
+        self.current_email = current_email
+
+    def clean_new_email(self):
+        email = self.cleaned_data['new_email'].strip()
+        if email.lower() == self.current_email.lower():
+            raise ValidationError('That is already your email address.')
+        if repository.email_exists(email):
+            raise ValidationError('An account with this email already exists.')
+        return email
+
+
+class DeleteAccountForm(StyledFormMixin, forms.Form):
+    username = forms.CharField(
+        label='Type your username to confirm', max_length=USERNAME_MAX_LENGTH,
+        widget=forms.TextInput(attrs={'autocomplete': 'off', 'autocapitalize': 'off', 'autofocus': True}),
+        error_messages={'required': 'Please type your username to confirm.'})
+    password = forms.CharField(
+        label='Your password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
+        error_messages={'required': 'Please enter your password.'})
+
+    def __init__(self, *args, expected_username='', **kwargs):
+        super().__init__(*args, **kwargs)
+        self.expected_username = expected_username
+
+    def clean_username(self):
+        typed = self.cleaned_data['username'].strip()
+        if typed.lower() != self.expected_username.lower():
+            raise ValidationError('That is not your username.')
+        return typed
+

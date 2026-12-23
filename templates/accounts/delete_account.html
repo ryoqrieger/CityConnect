@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Delete Account{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="card card-white">
+    <h1>Delete your account</h1>
+    <p class="text-muted">This happens immediately and cannot be undone.</p>
+
+    <h3>What goes</h3>
+    <ul>
+      <li>{{ summary.mail }} mail message(s), for you and for the people you wrote to</li>
+      <li>{{ summary.posts }} group post(s) and {{ summary.comments }} comment(s)</li>
+      <li>{{ summary.friends }} friendship(s) and {{ summary.ratings }} rating(s)</li>
+      <li>{{ summary.events }} event(s) you created{% if summary.attendees_told %}; {{ summary.attendees_told }} person(s) going to an upcoming one will be told it was cancelled{% endif %}</li>
+      <li>Your profile, photo, interests, blocks and notifications</li>
+    </ul>
+
+    <h3>What stays</h3>
+    <ul>
+      <li>{{ summary.groups_kept }} group(s) you created stay open, shown as created by a deleted account</li>
+      <li>Reports you filed or that name you stay with the moderators</li>
+    </ul>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form_errors.html' %}
+      {% include 'includes/form_field.html' with field=form.username %}
+      {% include 'includes/password_field.html' with field=form.password %}
+      <button type="submit" class="btn btn-danger btn-block">Delete my account for good</button>
+    </form>
+    <p class="auth-links"><a href="{% url 'accounts:settings' %}">No, keep my account</a></p>
+  </div>
+</div>
+{% endblock %}

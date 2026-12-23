@@ -18,7 +18,7 @@ DB_TABLES = (
     'friendship', 'friendrequest', 'mail',
     'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
     'event', 'event_participation', 'user_rating', 'notification',
-    'admin_log', 'rate_limit', 'report', 'user_block',
+    'admin_log', 'rate_limit', 'report', 'user_block', 'email_change',
 )
 # Tables created by Django itself (`migrate` and `createcachetable`)
 DJANGO_TABLES = ('django_session', 'django_cache')
@@ -85,7 +85,7 @@ GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds
 # --- Notifications ----------------------------------------------------------
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
 NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                      'report_reviewed')
+                      'report_reviewed', 'event_cancelled')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------
@@ -142,3 +142,8 @@ BLOCK_LIST_MAX = 500       # most people one account can keep blocked
 BLOCKS_PER_PAGE = 10
 PROFILE_VISIBILITY_CHOICES = (('everyone', 'Everyone on CityConnect'), ('friends', 'My friends only'))
 MAIL_FROM_CHOICES = (('friends', 'My friends'), ('nobody', 'Nobody'))
+
+# --- Account settings ----------------------------------------------------------
+DATA_EXPORT_RATE_MAX = 3        # data downloads per person ...
+DATA_EXPORT_RATE_WINDOW = 3600  # ... per hour
+EMAIL_MAX_LENGTH = 100
