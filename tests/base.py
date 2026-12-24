@@ -44,6 +44,17 @@ def reset_rate_limits():
     execute('TRUNCATE rate_limit')
 
 
+def apply_upgrades(*sql_texts):
+    """Run upgrade files in order, then the newest upgrade file, so the shared test database ends up current
+    (an older upgrade file would otherwise narrow rules, like the notification types, that later tests need)."""
+    from pathlib import Path
+    from django.conf import settings
+    newest = (Path(settings.BASE_DIR) / 'schema' / 'upgrade_sprint10.sql').read_text(encoding='utf-8')
+    with db_cursor(commit=True) as cur:
+        for text in (*sql_texts, newest):
+            cur.execute(text)
+
+
 def reset_database():
     """Empty every CityConnect table and load the reference data."""
     with db_cursor(commit=True) as cur:

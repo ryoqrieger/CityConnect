@@ -1,3 +1,5 @@
+from apps.core.components import BADGE_POLL_SECONDS
+
 # Every page that belongs to the Settings menu item (it stays highlighted on all of them)
 SETTINGS_VIEWS = frozenset({
     'accounts:settings', 'accounts:change_password', 'accounts:privacy', 'accounts:change_email',
@@ -11,5 +13,7 @@ def current_user(request):
         'current_user': user,
         'unread_mail': user['unread_mail'] if user else 0,
         'unread_notifications': user['unread_notifications'] if user else 0,
+        'badge_poll_seconds': BADGE_POLL_SECONDS,
+        'pending_requests': user['pending_requests'] if user else 0,
         'settings_active': getattr(getattr(request, 'resolver_match', None), 'view_name', '') in SETTINGS_VIEWS,
     }

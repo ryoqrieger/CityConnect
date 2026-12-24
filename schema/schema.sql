@@ -194,6 +194,7 @@ CREATE TABLE event (
     postal_code       INT,
     capacity          INT CHECK (capacity IS NULL OR capacity > 0),   -- NULL = unlimited
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    reminders_sent_at TIMESTAMPTZ,                                    -- set once, when the reminders went out
     FOREIGN KEY (city_code) REFERENCES city(city_code),
     FOREIGN KEY (postal_code, city_code) REFERENCES neighborhood(postal_code, city_code)
 );
@@ -229,7 +230,7 @@ CREATE TABLE notification (
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
                     CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                          'report_reviewed', 'event_cancelled')),
+                          'report_reviewed', 'event_cancelled', 'event_reminder')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,

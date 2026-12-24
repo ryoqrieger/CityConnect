@@ -27,7 +27,9 @@ def get_session_user(user_id):
                      WHERE m.receiver_id = u.userid AND NOT m.is_read
                        AND m.receiver_binned_at IS NULL AND NOT m.receiver_purged) AS unread_mail,
                    (SELECT COUNT(*) FROM notification n
-                     WHERE n.recipient_id = u.userid AND NOT n.is_read) AS unread_notifications
+                     WHERE n.recipient_id = u.userid AND NOT n.is_read) AS unread_notifications,
+                   (SELECT COUNT(*) FROM friendrequest r
+                     WHERE r.receiver_id = u.userid AND r.status = 'pending') AS pending_requests
             FROM users u
             WHERE u.userid = %s
         """, (user_id,))

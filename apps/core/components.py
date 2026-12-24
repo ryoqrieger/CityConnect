@@ -82,14 +82,18 @@ MEMBERS_PER_PAGE = 15
 GROUP_WRITE_RATE_MAX = 10    # posts + comments allowed ...
 GROUP_WRITE_RATE_WINDOW = 60  # ... per this many seconds
 
+# --- Live sidebar badges ----------------------------------------------------
+BADGE_POLL_SECONDS = 60  # how often an open tab asks for fresh badge counts (read by static/js/badges.js)
+
 # --- Notifications ----------------------------------------------------------
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
 NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                      'report_reviewed', 'event_cancelled')
+                      'report_reviewed', 'event_cancelled', 'event_reminder')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------
 EVENTS_PER_PAGE = 9
+EVENT_REMINDER_HOURS = 24  # people going to an event are reminded this long before it starts
 EVENT_NAME_MAX = 100
 EVENT_DESC_MAX = 1000
 EVENT_CAPACITY_MAX = 10000

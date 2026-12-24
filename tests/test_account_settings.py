@@ -12,7 +12,7 @@ from apps.accounts import email_change
 from apps.accounts.repository import get_session_user
 from apps.core.components import DATA_EXPORT_RATE_MAX, DB_TABLES, NOTIFICATION_TYPES
 from apps.notifications.factory import notification_factory
-from tests.base import (PASSWORD, DBTestCase, are_friends, befriend, execute, login, make_comment, make_event,
+from tests.base import (apply_upgrades, PASSWORD, DBTestCase, are_friends, befriend, execute, login, make_comment, make_event,
                         make_group, make_mail, make_post, make_user, one, q, reset_rate_limits)
 from tests.test_request_connection import CountConnections
 
@@ -529,9 +529,7 @@ class SchemaTests(DBTestCase):
 
     def test_upgrade_is_idempotent(self):
         from apps.core.db import db_cursor
-        with db_cursor(commit=True) as cur:
-            cur.execute(UPGRADE)
-            cur.execute(UPGRADE)
+        apply_upgrades(UPGRADE, UPGRADE)
 
     def test_every_notification_type_is_in_the_check_and_the_factory(self):
         self.assertIn('event_cancelled', NOTIFICATION_TYPES)

@@ -9,7 +9,7 @@ from apps.core.components import (DB_TABLES, NOTIFICATION_TYPES, REPORT_DETAILS_
 from apps.core.db import db_cursor
 from apps.core.utils import local_now
 from apps.notifications.factory import notification_factory
-from tests.base import (DBTestCase, execute, login, make_comment, make_event, make_group, make_post, make_user, one, q,
+from tests.base import (apply_upgrades, DBTestCase, execute, login, make_comment, make_event, make_group, make_post, make_user, one, q,
                         reset_rate_limits)
 
 SCHEMA_DIR = Path(settings.BASE_DIR) / 'schema'
@@ -446,8 +446,7 @@ class UpgradeFileTests(DBTestCase):
             cur.execute("""INSERT INTO report (reporter_id, reporter_name, target_type, target_id, target_label, reason)
                            VALUES (%s, 'rita', 'user', 5, 'someone', 'spam')""", (rita['userid'],))
         for _ in range(2):
-            with db_cursor(commit=True) as cur:
-                cur.execute(UPGRADE)
+            apply_upgrades(UPGRADE)
         self.assertEqual(one('SELECT COUNT(*) AS n FROM report')['n'], 1)
         self.assertEqual(one('SELECT COUNT(*) AS n FROM users')['n'], 1)
 

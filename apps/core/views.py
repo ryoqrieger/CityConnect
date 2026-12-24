@@ -1,7 +1,7 @@
 import logging
 
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
@@ -20,6 +20,22 @@ SEARCH_TYPES = ('all', 'people', 'groups')
 def health(request):
     """Tiny liveness check: confirms Django is up (does not touch the database)."""
     return HttpResponse('ok', content_type='text/plain')
+
+
+@require_safe
+def badges(request):
+    """
+    The three sidebar counts as JSON, for static/js/badges.js. The counts were already read with the
+    signed-in person (one query), so this adds no database work. Visitors get 401 so the script stops.
+    """
+    user = request.current_user
+    if user is None:
+        response = JsonResponse({'error': 'signed out'}, status=401)
+    else:
+        response = JsonResponse({'mail': user['unread_mail'], 'notifications': user['unread_notifications'],
+                                 'requests': user['pending_requests']})
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 @require_safe

@@ -49,7 +49,7 @@
         <span class="nav-group-title">Main</span>
         {% include 'includes/nav_item.html' with num='01' label='Dashboard' url=dashboard_url color='orange' match_view='accounts:dashboard' %}
         {% include 'includes/nav_item.html' with num='02' label='Find People' url=matches_url color='green' match_view='accounts:similar_interests' %}
-        {% include 'includes/nav_item.html' with num='03' label='Notifications' url=notifications_url color='blue' match_app='notifications' badge=unread_notifications %}
+        {% include 'includes/nav_item.html' with num='03' label='Notifications' url=notifications_url color='blue' match_app='notifications' badge=unread_notifications badge_key='notifications' %}
       </div>
 
       <div class="nav-group">
@@ -61,8 +61,8 @@
       <div class="nav-group">
         <span class="nav-group-title">Network</span>
         {% include 'includes/nav_item.html' with num='06' label='Friends' url=friends_url color='orange' match_view='social:friends' %}
-        {% include 'includes/nav_item.html' with num='07' label='Requests' url=requests_url color='yellow' match_view='social:manage_requests' match_view2='social:sent_requests' %}
-        {% include 'includes/nav_item.html' with num='08' label='Mail' url=mail_url color='green' match_app='mail' badge=unread_mail %}
+        {% include 'includes/nav_item.html' with num='07' label='Requests' url=requests_url color='yellow' match_view='social:manage_requests' match_view2='social:sent_requests' badge=pending_requests badge_key='requests' %}
+        {% include 'includes/nav_item.html' with num='08' label='Mail' url=mail_url color='green' match_app='mail' badge=unread_mail badge_key='mail' %}
       </div>
 
       <div class="nav-group">

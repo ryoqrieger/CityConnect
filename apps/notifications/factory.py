@@ -100,6 +100,18 @@ class ContentRemovedCreator(NotificationCreator):
         return self._build(recipient_id, text, url)
 
 
+class EventReminderCreator(NotificationCreator):
+    """Reminds a person that an event they are going to starts soon."""
+    notif_type = 'event_reminder'
+
+    def create(self, recipient_id, **details):
+        label = details['event_name']
+        if len(label) > NOTIFICATION_SUBJECT_SHOWN:
+            label = label[:NOTIFICATION_SUBJECT_SHOWN].rstrip() + '…'
+        return self._build(recipient_id, f'Reminder: "{label}" starts {details["when"]}.',
+                           reverse('events:detail', args=[details['event_id']]))
+
+
 class EventCancelledCreator(NotificationCreator):
     """Tells people going to an event that it is gone because the person who organised it left CityConnect."""
     notif_type = 'event_cancelled'
@@ -159,3 +171,4 @@ notification_factory.register(EventCreatedCreator())
 notification_factory.register(ContentRemovedCreator())
 notification_factory.register(ReportReviewedCreator())
 notification_factory.register(EventCancelledCreator())
+notification_factory.register(EventReminderCreator())

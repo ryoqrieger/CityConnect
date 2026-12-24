@@ -11,7 +11,7 @@ from apps.core.blocking import is_blocked_between, not_blocked
 from apps.core.components import (BLOCK_LIST_MAX, DB_TABLES, MAIL_FROM_CHOICES, PROFILE_VISIBILITY_CHOICES)
 from apps.core.db import db_cursor
 from apps.mail import services as mail_services
-from tests.base import (DBTestCase, are_friends, befriend, execute, login, make_group, make_post, make_user, one, q,
+from tests.base import (apply_upgrades, DBTestCase, are_friends, befriend, execute, login, make_group, make_post, make_user, one, q,
                         reset_rate_limits)
 from tests.test_request_connection import CountConnections
 
@@ -437,8 +437,7 @@ class SchemaTests(DBTestCase):
         set_privacy(rita, profile_visibility='friends', mail_from='nobody', searchable=False)
         execute('INSERT INTO user_block (blocker_id, blocked_id) VALUES (%s, %s)', rita['userid'], sam['userid'])
         for _ in range(2):
-            with db_cursor(commit=True) as cur:
-                cur.execute(UPGRADE)
+            apply_upgrades(UPGRADE)
         row = one('SELECT profile_visibility, mail_from, searchable FROM users WHERE userid = %s', rita['userid'])
         self.assertEqual((row['profile_visibility'], row['mail_from'], row['searchable']), ('friends', 'nobody', False))
         self.assertEqual(len(blocks()), 1)

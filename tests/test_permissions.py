@@ -34,6 +34,9 @@ class RoutePermissionTests(DBTestCase):
             if route in PUBLIC or route in ('logout/', 'signup/resend/'):
                 continue
             r = guest.get('/' + route)
+            if route == 'badges/':      # the polling script's address answers guests with 401 JSON, not a redirect
+                self.assertEqual(r.status_code, 401, route)
+                continue
             self.assertIn(r.status_code, (302, 405), route)
             if r.status_code == 302:
                 self.assertTrue(r['Location'].startswith('/login/'), route)

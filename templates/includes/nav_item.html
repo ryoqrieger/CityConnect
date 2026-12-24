@@ -5,6 +5,8 @@
     match_app                    - an app name that marks it active (all its pages)
     is_active                    - true when the caller already knows the link is active
     badge                        - optional count shown as a pill when > 0
+    badge_key                    - mail / notifications / requests: the pill always exists (hidden at 0)
+                                   so static/js/badges.js can fill it in without a page reload
   Every link made here carries data-prefetch (see static/js/prefetch.js), so every menu page must be
   read-only: opening it may never change anything.
   `view` and `app` come from the {% with %} in sidebar.html.
@@ -12,6 +14,6 @@
    data-color="{{ color }}" data-prefetch href="{{ url|default:'#' }}"{% if view == match_view or view == match_view2 or app == match_app or is_active %} aria-current="page"{% endif %}>
   <span class="nav-num">{{ num }}</span>
   <span class="nav-text">{{ label }}</span>
-  {% if badge %}<span class="nav-badge">{{ badge }}</span>{% endif %}
+  {% if badge_key %}<span data-badge="{{ badge_key }}"{% if not badge %} hidden{% endif %} class="nav-badge">{{ badge|default:'' }}</span>{% elif badge %}<span class="nav-badge">{{ badge }}</span>{% endif %}
   <span class="nav-arrow" aria-hidden="true">↗</span>
 </a>
