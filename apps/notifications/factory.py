@@ -112,6 +112,18 @@ class EventReminderCreator(NotificationCreator):
                            reverse('events:detail', args=[details['event_id']]))
 
 
+class WaitlistPromotedCreator(NotificationCreator):
+    """Tells a person that a place opened up at a full event and they now have it."""
+    notif_type = 'waitlist_promoted'
+
+    def create(self, recipient_id, **details):
+        label = details['event_name']
+        if len(label) > NOTIFICATION_SUBJECT_SHOWN:
+            label = label[:NOTIFICATION_SUBJECT_SHOWN].rstrip() + '…'
+        return self._build(recipient_id, f'A place opened up: you are now going to "{label}".',
+                           reverse('events:detail', args=[details['event_id']]))
+
+
 class EventCancelledCreator(NotificationCreator):
     """Tells people going to an event that it is gone because the person who organised it left CityConnect."""
     notif_type = 'event_cancelled'
@@ -172,3 +184,4 @@ notification_factory.register(ContentRemovedCreator())
 notification_factory.register(ReportReviewedCreator())
 notification_factory.register(EventCancelledCreator())
 notification_factory.register(EventReminderCreator())
+notification_factory.register(WaitlistPromotedCreator())

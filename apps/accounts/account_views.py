@@ -244,6 +244,9 @@ def delete_account(request):
                                              'first, then delete your account.')
                     elif result['status'] == 'deleted':
                         limiter.reset()
+                        for moved in result['promoted']:
+                            notify_many('waitlist_promoted', moved['user_ids'], event_id=moved['event_id'],
+                                        event_name=moved['event_name'])
                         for event in result['cancelled']:
                             notify_many('event_cancelled', event['attendee_ids'], event_name=event['event_name'])
                         _best_effort(services.email.send_account_deleted, result['email'], result['username'])

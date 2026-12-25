@@ -11,7 +11,7 @@
     · created by <a href="{% url 'accounts:user_profile' event.creator_id %}">{{ event.creator_name }}</a></p>
   {% if event.city_name %}<p>📍 {% if event.area_name %}{{ event.area_name }}, {% endif %}{{ event.city_name }}</p>{% endif %}
   {% if event.event_description %}<p class="event-desc">{{ event.event_description|linebreaksbr }}</p>{% endif %}
-  <p class="profile-meta">👥 {{ event.going_count }}{% if event.capacity %} / {{ event.capacity }}{% endif %} going{% if is_full and not event.is_past %} · <strong>Full</strong>{% endif %}</p>
+  <p class="profile-meta">👥 {{ event.going_count }}{% if event.capacity %} / {{ event.capacity }}{% endif %} going{% if is_full and not event.is_past %} · <strong>Full</strong>{% endif %}{% if waiting %} · {{ waiting }} waiting{% endif %}</p>
 
   <div class="flex flex-wrap items-center gap-2">
     {% if not event.is_past %}
@@ -23,6 +23,15 @@
         <form method="post" action="{% url 'events:join' event.event_id %}">{% csrf_token %}
           <input type="hidden" name="next" value="{{ next_url }}">
           <button type="submit" class="btn btn-sm btn-success">I'm going ↗</button></form>
+      {% elif is_member and my_place %}
+        <form method="post" action="{% url 'events:leave_waitlist' event.event_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm">Leave the waitlist</button></form>
+        <span class="badge badge-purple">Waitlist: you are number {{ my_place }}</span>
+      {% elif is_member %}
+        <form method="post" action="{% url 'events:join_waitlist' event.event_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm btn-success">Join the waitlist ↗</button></form>
       {% elif not is_member %}
         <a class="btn btn-sm btn-primary" href="{% url 'groups:detail' event.group_id %}">Join the group to take part ↗</a>
       {% endif %}
@@ -33,6 +42,7 @@
       <form method="post" action="{% url 'events:delete' event.event_id %}" data-confirm="Delete this event? Everyone going will lose their place.">{% csrf_token %}
         <button type="submit" class="btn btn-sm btn-danger">Delete event</button></form>
     {% endif %}
+    {% if not event.is_past %}<a class="btn btn-sm" href="{% url 'events:calendar' event.event_id %}">Add to calendar</a>{% endif %}
     <a class="btn btn-sm" href="{% url 'events:list' %}">All events</a>
     {% if event.creator_id != current_user.userid %}
       <a class="btn btn-sm" href="{% url 'reports:report' 'event' event.event_id %}?next={{ next_url|urlencode }}">Report</a>

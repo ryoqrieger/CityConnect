@@ -17,7 +17,7 @@ DB_TABLES = (
     'city', 'neighborhood', 'users', 'interest', 'user_interest',
     'friendship', 'friendrequest', 'mail',
     'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
-    'event', 'event_participation', 'user_rating', 'notification',
+    'event', 'event_participation', 'event_waitlist', 'user_rating', 'notification',
     'admin_log', 'rate_limit', 'report', 'user_block', 'email_change',
 )
 # Tables created by Django itself (`migrate` and `createcachetable`)
@@ -88,11 +88,12 @@ BADGE_POLL_SECONDS = 60  # how often an open tab asks for fresh badge counts (re
 # --- Notifications ----------------------------------------------------------
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
 NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                      'report_reviewed', 'event_cancelled', 'event_reminder')
+                      'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------
 EVENTS_PER_PAGE = 9
+EVENT_DEFAULT_MINUTES = 60  # length written into the calendar file (events have no end time)
 EVENT_REMINDER_HOURS = 24  # people going to an event are reminded this long before it starts
 EVENT_NAME_MAX = 100
 EVENT_DESC_MAX = 1000

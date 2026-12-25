@@ -1,5 +1,5 @@
 DROP TABLE IF EXISTS
-    email_change, user_block, report, rate_limit, admin_log, notification, user_rating, event_participation, event,
+    event_waitlist, email_change, user_block, report, rate_limit, admin_log, notification, user_rating, event_participation, event,
     groupcomment, grouppost, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
@@ -207,6 +207,15 @@ CREATE TABLE event_participation (
 );
 CREATE INDEX event_participation_event_idx ON event_participation (event_id);
 
+-- People waiting for a place at a full event, first come first served (joined_at, then userid).
+CREATE TABLE event_waitlist (
+    userid    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    event_id  INT NOT NULL REFERENCES event(event_id) ON DELETE CASCADE,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (userid, event_id)
+);
+CREATE INDEX event_waitlist_queue_idx ON event_waitlist (event_id, joined_at, userid);
+
 -- ------------------------------------------------------------
 -- Ratings
 -- ------------------------------------------------------------
@@ -230,7 +239,7 @@ CREATE TABLE notification (
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
                     CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                          'report_reviewed', 'event_cancelled', 'event_reminder')),
+                          'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,

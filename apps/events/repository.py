@@ -122,8 +122,9 @@ def _can_manage_sql():
               WHERE ug.group_id = e.group_id AND ug.userid = %(me)s AND ug.role = 'admin'))"""
 
 
-def update_event(me, now, event_id, data):
-    """'updated', 'missing', 'forbidden', 'past' or 'capacity_low' (fewer places than people going)."""
+def update_event(me, now, event_id, data, promoted=None):
+    """'updated', 'missing', 'forbidden', 'past' or 'capacity_low' (fewer places than people going).
+    More places than before are given to the waitlist at once; those ids are added to `promoted`."""
     with db_cursor(commit=True) as cur:
         cur.execute(f"""SELECT {_can_manage_sql()} AS can_manage, (e.event_date + e.event_time) < %(now)s AS is_past
                         FROM event e WHERE e.event_id = %(id)s FOR UPDATE""", {'me': me, 'now': now, 'id': event_id})
@@ -142,6 +143,9 @@ def update_event(me, now, event_id, data):
                               event_date = %(date)s, event_time = %(time)s, city_code = %(city)s,
                               postal_code = %(postal)s, capacity = %(capacity)s
                        WHERE event_id = %(id)s""", {**data, 'id': event_id})
+        moved = promote_waiting(cur, event_id)
+        if promoted is not None:
+            promoted.extend(moved)
         return 'updated'
 
 
@@ -182,11 +186,51 @@ def join_event(me, now, event_id):
             if cur.fetchone()['n'] >= event['capacity']:
                 return 'full'
         cur.execute('INSERT INTO event_participation (userid, event_id) VALUES (%s, %s)', (me, event_id))
+        cur.execute('DELETE FROM event_waitlist WHERE userid = %s AND event_id = %s', (me, event_id))
         return 'joined'
 
 
-def leave_event(me, now, event_id):
-    """'left', 'not_going', 'past' or 'missing'. Attendance of finished events is kept (ratings use it)."""
+def promote_waiting(cur, event_id):
+    """
+    Give every free place of an event (whose row the caller has locked) to the people waiting, in the order
+    they joined the list. Anyone who left the group in the meantime is dropped from the list instead.
+    Returns the user ids that now have a place.
+    """
+    cur.execute("""SELECT e.event_name, e.capacity,
+                          (SELECT COUNT(*) FROM event_participation WHERE event_id = e.event_id) AS going
+                   FROM event e WHERE e.event_id = %s""", (event_id,))
+    event = cur.fetchone()
+    if event is None or event['capacity'] is None:
+        free = None if event is not None else 0
+    else:
+        free = max(event['capacity'] - event['going'], 0)
+    if free == 0:
+        return []
+    cur.execute("""DELETE FROM event_waitlist w
+                   WHERE w.event_id = %(id)s
+                     AND (NOT EXISTS (SELECT 1 FROM user_group ug JOIN event e ON e.group_id = ug.group_id
+                                      WHERE e.event_id = w.event_id AND ug.userid = w.userid)
+                          OR EXISTS (SELECT 1 FROM event_participation p
+                                     WHERE p.event_id = w.event_id AND p.userid = w.userid))""", {'id': event_id})
+    cur.execute("""WITH next_in_line AS (
+                       SELECT userid FROM event_waitlist WHERE event_id = %(id)s
+                       ORDER BY joined_at, userid LIMIT %(free)s),
+                   taken AS (
+                       DELETE FROM event_waitlist w USING next_in_line n
+                       WHERE w.event_id = %(id)s AND w.userid = n.userid RETURNING w.userid, w.joined_at)
+                   INSERT INTO event_participation (userid, event_id)
+                   SELECT userid, %(id)s FROM taken ORDER BY joined_at, userid
+                   ON CONFLICT DO NOTHING
+                   RETURNING userid""", {'id': event_id, 'free': free})
+    return [r['userid'] for r in cur.fetchall()]
+
+
+def leave_event(me, now, event_id, promoted=None):
+    """
+    'left', 'not_going', 'past' or 'missing'. Attendance of finished events is kept (ratings use it).
+    When a place opens up, the first people on the waitlist take it; their ids are added to `promoted`
+    (a list the caller passes in) so the caller can tell them.
+    """
     with db_cursor(commit=True) as cur:
         cur.execute("""SELECT (event_date + event_time) < %(now)s AS is_past FROM event
                        WHERE event_id = %(id)s FOR UPDATE""", {'now': now, 'id': event_id})
@@ -196,4 +240,64 @@ def leave_event(me, now, event_id):
         if event['is_past']:
             return 'past'
         cur.execute('DELETE FROM event_participation WHERE userid = %s AND event_id = %s', (me, event_id))
-        return 'left' if cur.rowcount == 1 else 'not_going'
+        if cur.rowcount != 1:
+            return 'not_going'
+        if promoted is not None:
+            promoted.extend(promote_waiting(cur, event_id))
+        else:
+            promote_waiting(cur, event_id)
+        return 'left'
+
+
+def join_waitlist(me, now, event_id):
+    """
+    'waitlisted', 'waiting' (already on the list), 'already' (going), 'not_full' (a place is free, so join
+    normally), 'past', 'not_member' or 'missing'.
+    """
+    with db_cursor(commit=True) as cur:
+        cur.execute("""SELECT e.capacity, (e.event_date + e.event_time) < %(now)s AS is_past,
+                              EXISTS (SELECT 1 FROM user_group ug
+                                      WHERE ug.group_id = e.group_id AND ug.userid = %(me)s) AS is_member
+                       FROM event e WHERE e.event_id = %(id)s FOR UPDATE""", {'me': me, 'now': now, 'id': event_id})
+        event = cur.fetchone()
+        if event is None:
+            return 'missing'
+        if not event['is_member']:
+            return 'not_member'
+        if event['is_past']:
+            return 'past'
+        cur.execute('SELECT 1 FROM event_participation WHERE userid = %s AND event_id = %s', (me, event_id))
+        if cur.fetchone():
+            return 'already'
+        cur.execute('SELECT COUNT(*) AS n FROM event_participation WHERE event_id = %s', (event_id,))
+        if event['capacity'] is None or cur.fetchone()['n'] < event['capacity']:
+            return 'not_full'
+        cur.execute('INSERT INTO event_waitlist (userid, event_id) VALUES (%s, %s) ON CONFLICT DO NOTHING',
+                    (me, event_id))
+        return 'waitlisted' if cur.rowcount == 1 else 'waiting'
+
+
+def leave_waitlist(me, event_id):
+    """'left', 'not_waiting' or 'missing'."""
+    with db_cursor(commit=True) as cur:
+        cur.execute('SELECT 1 FROM event WHERE event_id = %s FOR UPDATE', (event_id,))
+        if cur.fetchone() is None:
+            return 'missing'
+        cur.execute('DELETE FROM event_waitlist WHERE userid = %s AND event_id = %s', (me, event_id))
+        return 'left' if cur.rowcount == 1 else 'not_waiting'
+
+
+def waitlist_info(me, event_id):
+    """(how many are waiting, my place in line or None). People who have left the group do not count:
+    they are skipped when a place opens up."""
+    with db_cursor() as cur:
+        cur.execute("""WITH line AS (
+                           SELECT w.userid, ROW_NUMBER() OVER (ORDER BY w.joined_at, w.userid) AS place
+                           FROM event_waitlist w
+                           JOIN event e ON e.event_id = w.event_id
+                           JOIN user_group ug ON ug.group_id = e.group_id AND ug.userid = w.userid
+                           WHERE w.event_id = %(id)s)
+                       SELECT COUNT(*) AS waiting, MAX(place) FILTER (WHERE userid = %(me)s) AS place FROM line""",
+                    {'id': event_id, 'me': me})
+        row = cur.fetchone()
+        return row['waiting'], row['place']

@@ -1,5 +1,6 @@
 """SQL for the account settings pages: the account summary, sign out everywhere, data download and deletion."""
 from apps.core.db import db_cursor
+from apps.events.repository import promote_waiting
 
 
 def get_account(user_id):
@@ -66,9 +67,20 @@ def delete_account(user_id, now):
         for row in cur.fetchall():
             events.setdefault(row['event_id'], {'event_name': row['event_name'], 'attendee_ids': []})
             events[row['event_id']]['attendee_ids'].append(row['userid'])
+        # events they were going to (made by others, still to come) may have people waiting for a place
+        cur.execute("""SELECT e.event_id, e.event_name FROM event e
+                       JOIN event_participation p ON p.event_id = e.event_id AND p.userid = %s
+                       WHERE e.creator_id <> %s AND e.capacity IS NOT NULL AND (e.event_date + e.event_time) >= %s
+                       ORDER BY e.event_id FOR UPDATE OF e""", (user_id, user_id, now))
+        attended = cur.fetchall()
         cur.execute('DELETE FROM users WHERE userid = %s', (user_id,))
+        moved = []
+        for event in attended:
+            ids = promote_waiting(cur, event['event_id'])
+            if ids:
+                moved.append({'event_id': event['event_id'], 'event_name': event['event_name'], 'user_ids': ids})
         return {'status': 'deleted', 'username': user['username'], 'email': user['email'],
-                'cancelled': list(events.values())}
+                'cancelled': list(events.values()), 'promoted': moved}
 
 
 # --- Download my data ----------------------------------------------------------
@@ -134,6 +146,10 @@ def export_data(user_id):
                                           FROM event_participation ep JOIN event e ON e.event_id = ep.event_id
                                                JOIN grouptable g ON g.group_id = e.group_id
                                           WHERE ep.userid = %(u)s ORDER BY e.event_date, e.event_time""", p),
+            'event_waitlists': _all(cur, """SELECT e.event_name AS name, e.event_date AS date, e.event_time AS time,
+                                                    w.joined_at AS waiting_since
+                                             FROM event_waitlist w JOIN event e ON e.event_id = w.event_id
+                                             WHERE w.userid = %(u)s ORDER BY w.joined_at""", p),
             'ratings_given': _all(cur, """SELECT u.username AS rated_person, r.rating, r.comments, r.created_at AS date
                                           FROM user_rating r JOIN users u ON u.userid = r.ratee_id
                                           WHERE r.rater_id = %(u)s ORDER BY r.created_at""", p),

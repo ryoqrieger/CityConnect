@@ -1,8 +1,9 @@
 import logging
 
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from apps.accounts import repository as accounts_repository
@@ -13,6 +14,7 @@ from apps.core.decorators import login_required_custom
 from apps.core.ratelimit import hit_fixed_window
 from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
 from apps.events import repository
+from apps.events.calendar_file import build_ics
 from apps.events.forms import EventForm
 from apps.notifications.services import notify_many
 
@@ -62,6 +64,7 @@ def detail(request, event_id):
     try:
         event = _visible_event(me, event_id)
         attendees = repository.list_attendees(event_id, EVENT_ATTENDEES_SHOWN)
+        waiting, my_place = repository.waitlist_info(me, event_id)
     except Http404:
         raise
     except Exception:
@@ -72,7 +75,7 @@ def detail(request, event_id):
     return render(request, 'events/detail.html', {
         'event': event, 'attendees': attendees, 'more_attendees': max(event['going_count'] - len(attendees), 0),
         'can_manage': _can_manage(event, me), 'is_member': event['my_role'] is not None,
-        'is_full': full, 'next_url': request.get_full_path()})
+        'is_full': full, 'waiting': waiting, 'my_place': my_place, 'next_url': request.get_full_path()})
 
 
 def _form_page(request, form, group_name, event=None):
@@ -138,12 +141,14 @@ def edit(request, event_id):
         form = EventForm(request.POST)
         if form.is_valid():
             try:
-                outcome = repository.update_event(me, local_now(), event_id, form.to_data())
+                promoted = []
+                outcome = repository.update_event(me, local_now(), event_id, form.to_data(), promoted)
             except Exception:
                 logger.exception('Could not update the event')
                 form.add_error(None, GENERIC_ERROR)
             else:
                 if outcome == 'updated':
+                    _tell_promoted(promoted, event_id, form.to_data()['name'])
                     messages.success(request, 'Event updated.')
                     return redirect('events:detail', event_id=event_id)
                 if outcome == 'capacity_low':
@@ -193,6 +198,12 @@ LEAVE_MESSAGES = {
 }
 
 
+def _tell_promoted(user_ids, event_id, event_name):
+    """People who just got a place from the waitlist hear about it (never breaks the action itself)."""
+    if user_ids:
+        notify_many('waitlist_promoted', user_ids, event_id=event_id, event_name=event_name)
+
+
 def _rsvp(request, event_id, action, outcomes):
     try:
         outcome = action(request.current_user['userid'], local_now(), event_id)
@@ -214,4 +225,84 @@ def join(request, event_id):
 @login_required_custom
 @require_POST
 def leave(request, event_id):
-    return _rsvp(request, event_id, repository.leave_event, LEAVE_MESSAGES)
+    me = request.current_user['userid']
+    promoted = []
+    try:
+        event = repository.get_event(me, local_now(), event_id)
+        outcome = repository.leave_event(me, local_now(), event_id, promoted)
+    except Exception:
+        logger.exception('Leaving the event failed')
+        messages.error(request, GENERIC_ERROR)
+        return redirect(safe_next_url(request, 'events:list'))
+    level, text = LEAVE_MESSAGES[outcome]
+    level(request, text)
+    if outcome == 'left':
+        _tell_promoted(promoted, event_id, event['event_name'])
+    return redirect(safe_next_url(request, 'events:list'))
+
+
+WAITLIST_MESSAGES = {
+    'waitlisted': (messages.success, 'You are on the waitlist. We will tell you if a place opens up.'),
+    'waiting': (messages.info, 'You are already on the waitlist.'),
+    'already': (messages.info, 'You are already going.'),
+    'not_full': (messages.info, 'There is a free place now, so you can join the event directly.'),
+    'past': (messages.error, 'This event has already taken place.'),
+    'not_member': (messages.error, 'Join the group to take part in its events.'),
+    'missing': (messages.info, 'That event no longer exists.'),
+}
+LEAVE_WAITLIST_MESSAGES = {
+    'left': (messages.success, 'You are off the waitlist.'),
+    'not_waiting': (messages.info, 'You were not on the waitlist.'),
+    'missing': (messages.info, 'That event no longer exists.'),
+}
+
+
+@login_required_custom
+@require_POST
+def join_waitlist(request, event_id):
+    me = request.current_user['userid']
+    try:
+        _visible_event(me, event_id)
+        outcome = repository.join_waitlist(me, local_now(), event_id)
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Joining the waitlist failed')
+        messages.error(request, GENERIC_ERROR)
+        return redirect(safe_next_url(request, 'events:list'))
+    level, text = WAITLIST_MESSAGES[outcome]
+    level(request, text)
+    return redirect(safe_next_url(request, 'events:list'))
+
+
+@login_required_custom
+@require_POST
+def leave_waitlist(request, event_id):
+    try:
+        outcome = repository.leave_waitlist(request.current_user['userid'], event_id)
+    except Exception:
+        logger.exception('Leaving the waitlist failed')
+        messages.error(request, GENERIC_ERROR)
+        return redirect(safe_next_url(request, 'events:list'))
+    level, text = LEAVE_WAITLIST_MESSAGES[outcome]
+    level(request, text)
+    return redirect(safe_next_url(request, 'events:list'))
+
+
+@login_required_custom
+@require_safe
+def calendar(request, event_id):
+    """Read-only: the event as a .ics file, for anyone who can see the event."""
+    try:
+        event = _visible_event(request.current_user['userid'], event_id)
+    except Http404:
+        raise
+    except Exception:
+        logger.exception('Could not build the calendar file')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('events:list')
+    body = build_ics(event, request.build_absolute_uri(reverse('events:detail', args=[event_id])))
+    response = HttpResponse(body, content_type='text/calendar; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="cityconnect-event-{event_id}.ics"'
+    response['Cache-Control'] = 'no-store'
+    return response
