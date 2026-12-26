@@ -25,10 +25,10 @@ def status_of(request_id):
 
 class MatchingStrategyTests(DBTestCase):
     def test_two_strategies_and_a_safe_fallback(self):
-        self.assertEqual(list(matching.STRATEGIES), ['city', 'neighborhood'])
+        self.assertEqual(list(matching.STRATEGIES), ['city', 'neighborhood', 'mutual'])
         self.assertEqual(matching.get_strategy('zzz').scope, 'city')
         self.assertEqual(matching.get_strategy(None).scope, 'city')
-        self.assertTrue(all(hasattr(s, 'location_filter') for s in matching.STRATEGIES.values()))
+        self.assertTrue(all(hasattr(s, 'count') and hasattr(s, 'rows') for s in matching.STRATEGIES.values()))
 
 
 class FindPeopleTests(DBTestCase):

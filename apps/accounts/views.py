@@ -17,7 +17,7 @@ from apps.ratings import repository as ratings_repository
 from apps.social import repository as social_repository
 from apps.core.decorators import login_required_custom, rate_limited
 from apps.core.blocking import is_blocked_between
-from apps.core.components import BLOCKS_PER_PAGE, REVIEWS_PER_PAGE, SESSION_FINGERPRINT_KEY
+from apps.core.components import BLOCKS_PER_PAGE, REVIEWS_PER_PAGE, SESSION_FINGERPRINT_KEY, PEOPLE_SUGGESTIONS_SHOWN
 from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
 from apps.core.ratelimit import RateLimiter, get_client_ip
 from apps.core.services import services
@@ -78,7 +78,13 @@ def dashboard(request):
         logger.exception('Could not load the dashboard')
         messages.error(request, 'Could not load your dashboard. Please try again.')
         data = None
-    return render(request, 'accounts/dashboard.html', {'data': data})
+    try:
+        suggestions = matching.people_you_may_know(request.current_user['userid'], PEOPLE_SUGGESTIONS_SHOWN)
+    except Exception:
+        logger.exception('Could not load people you may know')
+        suggestions = []
+    return render(request, 'accounts/dashboard.html', {
+        'data': data, 'suggestions': suggestions, 'next_url': request.get_full_path()})
 
 
 # --- Signup with email verification ------------------------------------------
@@ -334,6 +340,7 @@ def profile(request, user_id=None):
                 'p': data, 'relation': relation, 'request_id': request_id, 'next_url': request.get_full_path()})
         interests = repository.get_interest_names(user_id)
         shared = [] if is_me else repository.get_shared_interest_names(me['userid'], user_id)
+        mutual_count, mutual_names = (0, []) if is_me else repository.mutual_friends(me['userid'], user_id)
         review_pager = paginate(ratings_repository.count_reviews(user_id), parse_page(request), REVIEWS_PER_PAGE)
         reviews = ratings_repository.list_reviews(user_id, review_pager.per_page, review_pager.offset)
         my_rating = None if is_me else ratings_repository.get_my_rating(me['userid'], user_id)
@@ -346,6 +353,7 @@ def profile(request, user_id=None):
         return redirect('accounts:dashboard')
     return render(request, 'accounts/profile.html', {
         'p': data, 'interests': interests, 'shared': shared, 'is_me': is_me,
+        'mutual_count': mutual_count, 'mutual_names': mutual_names,
         'relation': relation, 'request_id': request_id, 'next_url': request.get_full_path(),
         'reviews': reviews, 'review_pager': review_pager, 'my_rating': my_rating, 'can_rate': can_rate,
         'querystring': querystring_without_page(request),

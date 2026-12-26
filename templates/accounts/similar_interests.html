@@ -13,8 +13,9 @@
   </div>
 </div>
 <p class="lead">
+  {% if strategy.scope == 'mutual' %}Friends of your friends, most friends in common first.{% else %}
   {% if strategy.scope == 'neighborhood' %}Neighbors in {{ location.area_name }}{% else %}People in {{ location.city_name }}{% endif %}
-  who share your interests, most in common first.
+  who share your interests, most in common first.{% endif %}
 </p>
 
 <div class="card card-white">
@@ -23,7 +24,7 @@
     <div class="table-wrap">
       <table class="data-table">
         <thead>
-          <tr><th>Person</th><th>Area</th><th>Shared interests</th><th>Match</th><th>Action</th></tr>
+          <tr><th>Person</th><th>Area</th><th>Shared interests</th><th>{% if strategy.scope == 'mutual' %}Mutual friends{% else %}Match{% endif %}</th><th>Action</th></tr>
         </thead>
         <tbody>
           {% for row in rows %}
@@ -34,9 +35,15 @@
                 <strong>{{ row.username }}</strong>
               </a>
             </td>
+            {% if strategy.scope == 'mutual' %}
+            <td>{% if row.hidden %}<span class="text-muted">Private profile</span>{% else %}{{ row.area_name }}, {{ row.city_name }}{% endif %}</td>
+            <td>{{ row.shared_names|join:", "|default:"-" }}</td>
+            <td>{% if row.hidden %}<span class="text-muted">-</span>{% else %}<span class="badge badge-primary">{{ row.mutual }}</span> {{ row.mutual_names|join:", " }}{% endif %}</td>
+            {% else %}
             <td>{{ row.area_name }}{% if strategy.scope == 'city' %}, {{ row.city_name }}{% endif %}</td>
             <td>{{ row.shared_names|join:", " }}</td>
             <td><span class="badge badge-primary">{{ row.shared }}</span></td>
+            {% endif %}
             <td>
               {% if row.request_state == 'sent' %}
                 <span class="badge badge-warning">⏳ Request sent</span>
@@ -57,11 +64,18 @@
     </div>
     {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
   {% else %}
+    {% if strategy.scope == 'mutual' %}
+    <div class="empty-state">
+      <p>No suggestions yet. They appear when your friends have friends you do not know.</p>
+      <a class="btn btn-sm" href="?scope=city">Find people in your city</a>
+    </div>
+    {% else %}
     <div class="empty-state">
       <p>No new people found {% if strategy.scope == 'neighborhood' %}in your neighborhood{% else %}in your city{% endif %} with shared interests.</p>
       {% if strategy.scope == 'neighborhood' %}<a class="btn btn-sm" href="?scope=city">Try the whole city</a>{% endif %}
       <a class="btn btn-sm" href="{% url 'accounts:edit_profile' %}">Add more interests</a>
     </div>
+    {% endif %}
   {% endif %}
 </div>
 {% endblock %}

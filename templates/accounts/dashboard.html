@@ -25,6 +25,32 @@
 </div>
 {% endif %}
 
+{% if suggestions %}
+<div class="card card-white mb-4">
+  <h3>People you may know</h3>
+  <ul class="member-list suggestion-list">
+    {% for row in suggestions %}
+    <li>
+      <a class="table-user" href="{% url 'accounts:user_profile' row.userid %}">
+        {% include 'includes/avatar.html' with user_id=row.userid username=row.username has_avatar=row.has_avatar size='sm' %}
+        <span>{{ row.username }}</span></a>
+      <span class="text-muted">{% if row.hidden %}Friend of a friend{% else %}{{ row.mutual }} mutual friend{{ row.mutual|pluralize }}{% endif %}</span>
+      {% if row.request_state == 'sent' %}
+        <span class="badge badge-warning">⏳ Request sent</span>
+      {% elif row.request_state == 'received' %}
+        <a class="btn btn-sm btn-success" href="{{ requests_url }}">Respond ↗</a>
+      {% else %}
+        <form method="post" action="{% url 'social:send_request' row.userid %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <button type="submit" class="btn btn-sm btn-primary">Add friend ↗</button></form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="mb-0"><a href="{{ matches_url }}?scope=mutual">See all suggestions</a></p>
+</div>
+{% endif %}
+
 <div class="card-grid">
   <a class="card card-blue clickable" href="{{ profile_url|default:'#' }}"><div class="card-icon">🙋</div><h3>My Profile</h3><p>See how others see you.</p><span class="card-link">View ↗</span></a>
   <a class="card card-orange clickable" href="{{ edit_url|default:'#' }}"><div class="card-icon">✏️</div><h3>Edit Profile</h3><p>Update your bio and interests.</p><span class="card-link">Edit ↗</span></a>

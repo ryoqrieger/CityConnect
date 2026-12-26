@@ -1354,6 +1354,9 @@ a.table-user:hover strong {
   justify-content: space-between;
   gap: var(--space-2);
 }
+.suggestion-list li { flex-wrap: wrap; }
+.suggestion-list .table-user { flex: 1 1 10rem; }
+
 .group-actions {
   margin-top: auto;
 }

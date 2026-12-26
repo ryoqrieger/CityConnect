@@ -119,7 +119,7 @@ class StrategyPatternTests(DBTestCase):
             self.assertEqual(matching.get_strategy(scope).scope, 'city')
 
     def test_a_new_strategy_plugs_in_without_touching_the_caller(self):
-        class Everyone(matching.MatchStrategy):
+        class Everyone(matching.LocationStrategy):
             scope, label = 'everyone', 'Everyone'
 
             def location_filter(self, location):

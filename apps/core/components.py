@@ -27,7 +27,9 @@ DJANGO_TABLES = ('django_session', 'django_cache')
 GENDER_CHOICES = ('Male', 'Female', 'Other')
 FRIEND_REQUEST_STATUSES = ('pending', 'accepted', 'declined')
 GROUP_ROLES = ('member', 'admin')
-MATCH_SCOPES = ('city', 'neighborhood')
+MATCH_SCOPES = ('city', 'neighborhood', 'mutual')
+PEOPLE_SUGGESTIONS_SHOWN = 4   # "People you may know" on the dashboard
+MUTUAL_NAMES_SHOWN = 3         # mutual friends named next to a count
 
 # --- Pagination (rows per page) ---------------------------------------------
 MATCHES_PER_PAGE = 10

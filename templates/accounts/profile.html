@@ -14,6 +14,7 @@
       · {{ p.friend_count }} friend{{ p.friend_count|pluralize }}
       · Member since {{ p.created_at|date:"F Y" }}
     </p>
+    {% if mutual_count %}<p class="profile-meta">👥 {{ mutual_count }} mutual friend{{ mutual_count|pluralize }}: {{ mutual_names|join:", " }}{% if mutual_count > mutual_names|length %} and others{% endif %}</p>{% endif %}
     {% if is_me %}
       <div class="flex flex-wrap items-center gap-2">
         <a class="btn btn-primary btn-sm" href="{% url 'accounts:edit_profile' %}">Edit profile ↗</a>

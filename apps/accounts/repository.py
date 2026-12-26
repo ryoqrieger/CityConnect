@@ -1,5 +1,6 @@
 """All SQL for accounts lives here (views never write SQL)."""
 from apps.core.blocking import not_blocked
+from apps.core.components import MUTUAL_NAMES_SHOWN
 from apps.core.db import db_cursor
 
 
@@ -287,6 +288,85 @@ def find_matches(user_id, condition, param, limit, offset):
     with db_cursor() as cur:
         cur.execute(sql, {'me': user_id, 'loc': param, 'limit': limit, 'offset': offset})
         return cur.fetchall()
+
+
+# --- Mutual friends ------------------------------------------------------------
+# `mine` is my friends (collected once). Restricted friends do not count as a connection.
+_MY_FRIENDS = """
+    mine AS (SELECT f.user2_id AS fid FROM friendship f WHERE f.user1_id = %(me)s
+             UNION ALL SELECT f.user1_id FROM friendship f WHERE f.user2_id = %(me)s)
+"""
+# Every (friend of a friend, the friend who connects us) pair.
+_CANDIDATES = """
+    WITH """ + _MY_FRIENDS + """,
+    via AS (SELECT m.fid FROM mine m JOIN users fu ON fu.userid = m.fid WHERE NOT fu.is_restricted),
+    links AS (SELECT f.user2_id AS cid, v.fid FROM via v JOIN friendship f ON f.user1_id = v.fid
+              UNION ALL SELECT f.user1_id, v.fid FROM via v JOIN friendship f ON f.user2_id = v.fid),
+    ranked AS (SELECT l.cid, COUNT(*) AS mutual FROM links l
+               WHERE l.cid <> %(me)s AND l.cid NOT IN (SELECT fid FROM mine) AND {not_blocked}
+               GROUP BY l.cid)
+"""
+_SUGGESTABLE = 'FROM ranked r JOIN users u ON u.userid = r.cid AND NOT u.is_restricted AND u.searchable'
+
+
+def _candidates():
+    return _CANDIDATES.replace('{not_blocked}', not_blocked('l.cid'))
+
+
+def count_suggestions(user_id):
+    with db_cursor() as cur:
+        cur.execute(f'{_candidates()} SELECT COUNT(*) AS n {_SUGGESTABLE}', {'me': user_id})
+        return cur.fetchone()['n']
+
+
+def find_suggestions(user_id, limit, offset):
+    """
+    People who share a friend with me, most mutual friends first. For a friends-only profile the row
+    carries only the name and photo (`hidden` is true): no area, interests, count or names.
+    """
+    sql = f"""{_candidates()},
+        page AS (SELECT u.userid, u.username, (u.avatar_data IS NOT NULL) AS has_avatar, r.mutual,
+                        u.profile_visibility = 'friends' AS hidden, u.city_code, u.postal_code
+                 {_SUGGESTABLE}
+                 ORDER BY r.mutual DESC, LOWER(u.username), u.userid LIMIT %(limit)s OFFSET %(offset)s)
+        SELECT p.userid, p.username, p.has_avatar, p.hidden,
+               CASE WHEN p.hidden THEN NULL ELSE p.mutual END AS mutual,
+               CASE WHEN p.hidden THEN NULL ELSE ARRAY(
+                    SELECT fu.username FROM links l JOIN users fu ON fu.userid = l.fid
+                    WHERE l.cid = p.userid ORDER BY LOWER(fu.username) LIMIT %(names)s) END AS mutual_names,
+               CASE WHEN p.hidden THEN NULL ELSE ARRAY(
+                    SELECT i.interest_name FROM user_interest a
+                    JOIN user_interest b ON b.interest_id = a.interest_id AND b.userid = %(me)s
+                    JOIN interest i ON i.interest_id = a.interest_id
+                    WHERE a.userid = p.userid ORDER BY i.interest_name) END AS shared_names,
+               CASE WHEN p.hidden THEN NULL
+                    ELSE (SELECT c.city_name FROM city c WHERE c.city_code = p.city_code) END AS city_name,
+               CASE WHEN p.hidden THEN NULL
+                    ELSE (SELECT n.area_name FROM neighborhood n WHERE n.postal_code = p.postal_code) END AS area_name,
+               (SELECT CASE WHEN q.sender_id = %(me)s THEN 'sent' ELSE 'received' END FROM friendrequest q
+                 WHERE q.status = 'pending'
+                   AND LEAST(q.sender_id, q.receiver_id) = LEAST(p.userid, %(me)s)
+                   AND GREATEST(q.sender_id, q.receiver_id) = GREATEST(p.userid, %(me)s)) AS request_state
+        FROM page p ORDER BY p.mutual DESC, LOWER(p.username), p.userid"""
+    with db_cursor() as cur:
+        cur.execute(sql, {'me': user_id, 'limit': limit, 'offset': offset, 'names': MUTUAL_NAMES_SHOWN})
+        return cur.fetchall()
+
+
+def mutual_friends(user_id, other_id):
+    """(how many friends the two have in common, the first few names)."""
+    with db_cursor() as cur:
+        cur.execute("""WITH """ + _MY_FRIENDS + """,
+                       theirs AS (SELECT f.user2_id AS fid FROM friendship f WHERE f.user1_id = %(other)s
+                                  UNION ALL SELECT f.user1_id FROM friendship f WHERE f.user2_id = %(other)s),
+                       both_sides AS (SELECT u.username FROM mine m
+                                      JOIN theirs t ON t.fid = m.fid
+                                      JOIN users u ON u.userid = m.fid AND NOT u.is_restricted)
+                       SELECT (SELECT COUNT(*) FROM both_sides) AS n,
+                              ARRAY(SELECT username FROM both_sides ORDER BY LOWER(username) LIMIT %(names)s) AS names""",
+                    {'me': user_id, 'other': other_id, 'names': MUTUAL_NAMES_SHOWN})
+        row = cur.fetchone()
+        return row['n'], row['names']
 
 
 # --- Privacy settings ---------------------------------------------------------
