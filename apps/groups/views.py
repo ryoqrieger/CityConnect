@@ -16,6 +16,7 @@ from apps.core.utils import local_now, paginate, parse_page, querystring_without
 from apps.events import repository as events_repository
 from apps.groups import repository
 from apps.groups.forms import CommentForm, GroupForm, MemberAddForm, PostForm
+from apps.notifications.services import notify
 
 logger = logging.getLogger(__name__)
 
@@ -121,15 +122,18 @@ def _group_action(request, action, outcomes):
 def join(request, group_id):
     me = request.current_user['userid']
     try:
-        outcome = repository.join_group(me, group_id)
+        outcome, new_admin = repository.join_group(me, group_id)
     except Exception:
         logger.exception('Could not join the group')
         messages.error(request, GENERIC_ERROR)
         return redirect('groups:list')
     if outcome == 'missing':
         raise Http404('No such group')
+    if new_admin is not None:
+        _tell_new_admin(group_id, new_admin)
     if outcome == 'joined':
-        messages.success(request, 'You joined the group.')
+        messages.success(request, 'You joined the group. It had no admin, so you are its admin now.'
+                         if new_admin == me else 'You joined the group.')
     else:
         messages.info(request, 'You are already a member.')
     return redirect(safe_next_url(request, reverse('groups:detail', args=[group_id])))
@@ -141,10 +145,21 @@ def leave(request, group_id):
     outcomes = {
         'left': (messages.success, 'You left the group.'),
         'not_member': (messages.info, 'You are not a member of that group.'),
-        'only_admin': (messages.error, 'You are the only admin. Make another member an admin before you leave, or delete the group.'),
+        'only_admin': (messages.error, 'You are the only admin. Open Manage members and choose "Hand over and leave", or delete the group.'),
         'only_member': (messages.error, 'You are the only member, so you cannot leave. You can delete the group instead.'),
     }
     return _group_action(request, lambda: repository.leave_group(request.current_user['userid'], group_id), outcomes)
+
+
+def _tell_new_admin(group_id, user_id):
+    """Notify somebody who has just become an admin. A failure here never undoes the change."""
+    try:
+        group = repository.get_group(group_id, user_id)
+    except Exception:
+        logger.exception('Could not look up the group for a notification')
+        return
+    if group is not None:
+        notify('group_admin', user_id, group_id=group_id, group_name=group['group_name'])
 
 
 def _write_allowed(request):
@@ -270,6 +285,7 @@ def members(request, group_id):
             return redirect('groups:detail', group_id=group_id)
         pager = paginate(repository.count_members(group_id), parse_page(request), MEMBERS_PER_PAGE)
         rows = repository.list_members_page(group_id, pager.per_page, pager.offset)
+        only_admin = group['my_role'] == 'admin' and repository.count_admins(group_id) == 1
     except Http404:
         raise
     except Exception:
@@ -278,7 +294,7 @@ def members(request, group_id):
         return redirect('groups:detail', group_id=group_id)
     return render(request, 'groups/members.html', {
         'group': group, 'rows': rows, 'pager': pager, 'is_admin': group['my_role'] == 'admin',
-        'next_url': request.get_full_path(), 'add_form': MemberAddForm(),
+        'next_url': request.get_full_path(), 'add_form': MemberAddForm(), 'only_admin': only_admin,
     })
 
 
@@ -293,6 +309,11 @@ def _member_action(request, group_id, run, outcomes):
     else:
         level, text = outcomes[outcome]
         level(request, text)
+        return outcome
+    return None
+
+
+def _back_to_members(request, group_id):
     return redirect(safe_next_url(request, reverse('groups:members', args=[group_id])))
 
 
@@ -305,7 +326,8 @@ def member_remove(request, group_id, user_id):
         'self': (messages.error, 'Use "Leave group" to remove yourself.'),
         'missing': (messages.info, 'That person is not a member.'),
     }
-    return _member_action(request, group_id, lambda me: repository.remove_member(me, group_id, user_id), outcomes)
+    _member_action(request, group_id, lambda me: repository.remove_member(me, group_id, user_id), outcomes)
+    return _back_to_members(request, group_id)
 
 
 @login_required_custom
@@ -319,7 +341,39 @@ def member_role(request, group_id, user_id):
         'self': (messages.error, 'You cannot change your own role. Ask another admin.'),
         'missing': (messages.info, 'That person is not a member.'),
     }
-    return _member_action(request, group_id, lambda me: repository.set_role(me, group_id, user_id, role), outcomes)
+    outcome = _member_action(request, group_id, lambda me: repository.set_role(me, group_id, user_id, role), outcomes)
+    if outcome == 'changed' and role == 'admin':
+        _tell_new_admin(group_id, user_id)
+    return _back_to_members(request, group_id)
+
+
+@login_required_custom
+@require_POST
+def hand_over(request, group_id, user_id):
+    outcomes = {
+        'handed': (messages.success, 'You handed the group over and left it.'),
+        'forbidden': (messages.error, 'Only group admins can do that.'),
+        'self': (messages.error, 'Choose somebody else to take over.'),
+        'missing': (messages.info, 'That person is not a member.'),
+        'restricted': (messages.error, 'That account is suspended, so it cannot take over a group.'),
+    }
+    outcome = _member_action(request, group_id, lambda me: repository.hand_over(me, group_id, user_id), outcomes)
+    if outcome == 'handed':
+        _tell_new_admin(group_id, user_id)
+        return redirect('groups:list')   # a private group is no longer visible to the person who left
+    return _back_to_members(request, group_id)
+
+
+@login_required_custom
+@require_POST
+def step_down(request, group_id):
+    outcomes = {
+        'done': (messages.success, 'You are now a regular member.'),
+        'not_admin': (messages.info, 'You are not an admin of this group.'),
+        'only_admin': (messages.error, 'You are the only admin, so you cannot step down yet.'),
+    }
+    _member_action(request, group_id, lambda me: repository.step_down(me, group_id), outcomes)
+    return _back_to_members(request, group_id)
 
 
 @login_required_custom

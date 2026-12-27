@@ -239,7 +239,8 @@ CREATE TABLE notification (
     recipient_id    INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
     notif_type      VARCHAR(50) NOT NULL
                     CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                          'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted')),
+                          'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted',
+                          'group_admin')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,

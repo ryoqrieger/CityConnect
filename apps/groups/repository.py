@@ -70,15 +70,21 @@ def create_group(me, name, description, is_private, interest_ids):
 
 
 def join_group(me, group_id):
-    """'joined', 'already', or 'missing' (no such PUBLIC group)."""
+    """
+    Returns (outcome, new_admin_id). The outcome is 'joined', 'already', or 'missing' (no such PUBLIC group).
+    new_admin_id is set when the group had no admin and somebody (maybe the joiner) became one.
+    """
     with db_cursor(commit=True) as cur:
-        cur.execute('SELECT is_private FROM grouptable WHERE group_id = %s', (group_id,))
+        # the group row is locked so two people joining an empty group cannot both become its admin
+        cur.execute('SELECT is_private FROM grouptable WHERE group_id = %s FOR NO KEY UPDATE', (group_id,))
         group = cur.fetchone()
         if group is None or group['is_private']:
-            return 'missing'
+            return 'missing', None
         cur.execute("""INSERT INTO user_group (userid, group_id) VALUES (%s, %s)
                        ON CONFLICT DO NOTHING""", (me, group_id))
-        return 'joined' if cur.rowcount else 'already'
+        if not cur.rowcount:
+            return 'already', None
+        return 'joined', ensure_admin(cur, group_id)
 
 
 def leave_group(me, group_id):
@@ -100,6 +106,84 @@ def leave_group(me, group_id):
             return 'only_admin'
         cur.execute('DELETE FROM user_group WHERE userid = %s AND group_id = %s', (me, group_id))
         return 'left'
+
+
+# --- Keeping every group in somebody's care ----------------------------------------
+def ensure_admin(cur, group_id):
+    """
+    If the group has members but no admin, make the longest-standing member (suspended accounts
+    are passed over) its admin. Returns that person's id, or None when nothing changed.
+    Runs inside the caller's transaction.
+    """
+    roles = _lock_members(cur, group_id)
+    if not roles or 'admin' in roles.values():
+        return None
+    cur.execute("""SELECT ug.userid FROM user_group ug JOIN users u ON u.userid = ug.userid
+                   WHERE ug.group_id = %s AND NOT u.is_restricted
+                   ORDER BY ug.joined_at, ug.userid LIMIT 1""", (group_id,))
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute("UPDATE user_group SET role = 'admin' WHERE group_id = %s AND userid = %s",
+                (group_id, row['userid']))
+    return row['userid']
+
+
+def fix_groups_without_admin():
+    """Give an admin to every group that has members but none. Returns [(group_id, group_name, user_id)]."""
+    with db_cursor() as cur:
+        cur.execute("""SELECT g.group_id, g.group_name FROM grouptable g
+                       WHERE EXISTS (SELECT 1 FROM user_group ug WHERE ug.group_id = g.group_id)
+                         AND NOT EXISTS (SELECT 1 FROM user_group ug
+                                         WHERE ug.group_id = g.group_id AND ug.role = 'admin')
+                       ORDER BY g.group_id""")
+        orphans = cur.fetchall()
+    fixed = []
+    for group in orphans:
+        with db_cursor(commit=True) as cur:
+            user_id = ensure_admin(cur, group['group_id'])
+        if user_id is not None:
+            fixed.append((group['group_id'], group['group_name'], user_id))
+    return fixed
+
+
+def count_admins(group_id):
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM user_group WHERE group_id = %s AND role = 'admin'", (group_id,))
+        return cur.fetchone()['n']
+
+
+def hand_over(actor, group_id, target):
+    """
+    Make `target` an admin and leave the group, in one transaction.
+    Returns 'handed', 'forbidden' (actor is not an admin), 'self', 'missing' or 'restricted'.
+    """
+    with db_cursor(commit=True) as cur:
+        roles = _lock_members(cur, group_id)
+        if roles.get(actor) != 'admin':
+            return 'forbidden'
+        if target == actor:
+            return 'self'
+        if target not in roles:
+            return 'missing'
+        cur.execute('SELECT is_restricted FROM users WHERE userid = %s', (target,))
+        if cur.fetchone()['is_restricted']:
+            return 'restricted'
+        cur.execute("UPDATE user_group SET role = 'admin' WHERE group_id = %s AND userid = %s", (group_id, target))
+        cur.execute('DELETE FROM user_group WHERE group_id = %s AND userid = %s', (group_id, actor))
+        return 'handed'
+
+
+def step_down(actor, group_id):
+    """An admin becomes a member. Returns 'done', 'not_admin' or 'only_admin'."""
+    with db_cursor(commit=True) as cur:
+        roles = _lock_members(cur, group_id)
+        if roles.get(actor) != 'admin':
+            return 'not_admin'
+        if list(roles.values()).count('admin') == 1:
+            return 'only_admin'
+        cur.execute("UPDATE user_group SET role = 'member' WHERE group_id = %s AND userid = %s", (group_id, actor))
+        return 'done'
 
 
 # --- Posts and comments -----------------------------------------------------------

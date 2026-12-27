@@ -247,6 +247,9 @@ def delete_account(request):
                         for moved in result['promoted']:
                             notify_many('waitlist_promoted', moved['user_ids'], event_id=moved['event_id'],
                                         event_name=moved['event_name'])
+                        for group in result['new_admins']:
+                            notify_many('group_admin', [group['user_id']], group_id=group['group_id'],
+                                        group_name=group['group_name'])
                         for event in result['cancelled']:
                             notify_many('event_cancelled', event['attendee_ids'], event_name=event['event_name'])
                         _best_effort(services.email.send_account_deleted, result['email'], result['username'])

@@ -90,7 +90,8 @@ BADGE_POLL_SECONDS = 60  # how often an open tab asks for fresh badge counts (re
 # --- Notifications ----------------------------------------------------------
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
 NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
-                      'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted')
+                      'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted',
+                      'group_admin')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------

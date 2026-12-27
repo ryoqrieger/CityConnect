@@ -456,7 +456,9 @@ class DeleteAccountTests(Base):
         make_event(gid, self.me, 'Upcoming one', days=3, going=[self.pal])
         make_event(gid, self.me, 'Old one', days=-3, going=[self.pal])
         self.delete()
-        notes = q('SELECT message, notif_type FROM notification WHERE recipient_id = %s', self.pal['userid'])
+        # pal also becomes the group's admin, which has its own notification
+        notes = q("SELECT message, notif_type FROM notification WHERE recipient_id = %s AND notif_type <> 'group_admin'",
+                  self.pal['userid'])
         self.assertEqual([n['notif_type'] for n in notes], ['event_cancelled'])
         self.assertIn('Upcoming one', notes[0]['message'])
         self.assertEqual(q('SELECT COUNT(*) AS n FROM event')[0]['n'], 0)
@@ -465,7 +467,8 @@ class DeleteAccountTests(Base):
         gid = make_group('G', creator=self.me, members=[self.pal])
         make_event(gid, self.me, 'Mine', going=[self.pal])
         self.delete()
-        self.assertEqual(q('SELECT COUNT(*) AS n FROM notification')[0]['n'], 1)
+        notes = q("SELECT recipient_id FROM notification WHERE notif_type = 'event_cancelled'")
+        self.assertEqual([n['recipient_id'] for n in notes], [self.pal['userid']])
 
     def test_events_they_only_joined_stay(self):
         gid = make_group('G', creator=self.pal, members=[self.me])

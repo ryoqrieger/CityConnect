@@ -124,6 +124,18 @@ class WaitlistPromotedCreator(NotificationCreator):
                            reverse('events:detail', args=[details['event_id']]))
 
 
+class GroupAdminCreator(NotificationCreator):
+    """Tells a person that they are now an admin of a group."""
+    notif_type = 'group_admin'
+
+    def create(self, recipient_id, **details):
+        label = details['group_name']
+        if len(label) > NOTIFICATION_SUBJECT_SHOWN:
+            label = label[:NOTIFICATION_SUBJECT_SHOWN].rstrip() + '…'
+        return self._build(recipient_id, f'You are now an admin of "{label}".',
+                           reverse('groups:detail', args=[details['group_id']]))
+
+
 class EventCancelledCreator(NotificationCreator):
     """Tells people going to an event that it is gone because the person who organised it left CityConnect."""
     notif_type = 'event_cancelled'
@@ -185,3 +197,4 @@ notification_factory.register(ReportReviewedCreator())
 notification_factory.register(EventCancelledCreator())
 notification_factory.register(EventReminderCreator())
 notification_factory.register(WaitlistPromotedCreator())
+notification_factory.register(GroupAdminCreator())

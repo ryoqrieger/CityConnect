@@ -1,6 +1,7 @@
 """SQL for the account settings pages: the account summary, sign out everywhere, data download and deletion."""
 from apps.core.db import db_cursor
 from apps.events.repository import promote_waiting
+from apps.groups.repository import ensure_admin
 
 
 def get_account(user_id):
@@ -35,14 +36,28 @@ def delete_summary(user_id, now):
               (SELECT COUNT(*) FROM grouptable WHERE created_by = %(u)s)                           AS groups_kept,
               (SELECT COUNT(*) FROM user_group WHERE userid = %(u)s)                               AS memberships
         """, {'u': user_id, 'now': now})
-        return cur.fetchone()
+        summary = cur.fetchone()
+        # groups where this person is the only admin, and who would take over (same rule as ensure_admin)
+        cur.execute("""
+            SELECT g.group_name,
+                   (SELECT u.username FROM user_group m JOIN users u ON u.userid = m.userid
+                     WHERE m.group_id = g.group_id AND m.userid <> %(u)s AND NOT u.is_restricted
+                     ORDER BY m.joined_at, m.userid LIMIT 1) AS successor
+              FROM user_group mine JOIN grouptable g ON g.group_id = mine.group_id
+             WHERE mine.userid = %(u)s AND mine.role = 'admin'
+               AND NOT EXISTS (SELECT 1 FROM user_group o WHERE o.group_id = g.group_id
+                                AND o.role = 'admin' AND o.userid <> %(u)s)
+             ORDER BY LOWER(g.group_name), g.group_id
+        """, {'u': user_id})
+        summary['sole_admin_of'] = cur.fetchall()
+        return summary
 
 
 def delete_account(user_id, now):
     """
     Delete the account in ONE transaction; the database's ON DELETE rules remove the person's mail (both
     sides), posts, comments, friendships, ratings, events they created and so on. Groups they created
-    stay (the creator becomes empty).
+    stay (the creator becomes empty), and a group left without an admin gets one (see ensure_admin).
 
     Returns {'status': 'missing'} or {'status': 'last_admin'} (nothing changed), or
     {'status': 'deleted', 'username', 'email', 'cancelled': [{'event_name', 'attendee_ids'}, ...]} where
@@ -73,14 +88,29 @@ def delete_account(user_id, now):
                        WHERE e.creator_id <> %s AND e.capacity IS NOT NULL AND (e.event_date + e.event_time) >= %s
                        ORDER BY e.event_id FOR UPDATE OF e""", (user_id, user_id, now))
         attended = cur.fetchall()
+        # lock the memberships of their groups first (always in the same order), so that two admins
+        # deleting their accounts at once cannot both believe the other one is still in charge
+        cur.execute("""SELECT group_id FROM user_group
+                       WHERE group_id IN (SELECT group_id FROM user_group WHERE userid = %s)
+                       ORDER BY group_id, userid FOR UPDATE""", (user_id,))
+        cur.execute("""SELECT g.group_id, g.group_name FROM user_group ug
+                       JOIN grouptable g ON g.group_id = ug.group_id
+                       WHERE ug.userid = %s ORDER BY g.group_id""", (user_id,))
+        groups = cur.fetchall()
         cur.execute('DELETE FROM users WHERE userid = %s', (user_id,))
+        new_admins = []
+        for group in groups:
+            successor = ensure_admin(cur, group['group_id'])
+            if successor is not None:
+                new_admins.append({'group_id': group['group_id'], 'group_name': group['group_name'],
+                                   'user_id': successor})
         moved = []
         for event in attended:
             ids = promote_waiting(cur, event['event_id'])
             if ids:
                 moved.append({'event_id': event['event_id'], 'event_name': event['event_name'], 'user_ids': ids})
         return {'status': 'deleted', 'username': user['username'], 'email': user['email'],
-                'cancelled': list(events.values()), 'promoted': moved}
+                'cancelled': list(events.values()), 'promoted': moved, 'new_admins': new_admins}
 
 
 # --- Download my data ----------------------------------------------------------

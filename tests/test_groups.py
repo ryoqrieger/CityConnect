@@ -147,7 +147,7 @@ class JoinLeaveTests(DBTestCase):
             t.start()
         for t in threads:
             t.join()
-        self.assertEqual(results.count('joined'), 1)
+        self.assertEqual([outcome for outcome, _ in results].count('joined'), 1)
         self.assertEqual(count('SELECT COUNT(*) AS n FROM user_group WHERE userid = %s', self.me['userid']), 1)
 
 

@@ -22,6 +22,16 @@
       <li>Reports you filed or that name you stay with the moderators</li>
     </ul>
 
+    {% if summary.sole_admin_of %}
+      <h3>Groups that need a new admin</h3>
+      <p class="text-muted">You are the only admin of these. To choose who takes over, use "Hand over and leave" on the group's members page first.</p>
+      <ul>
+        {% for g in summary.sole_admin_of %}
+          <li><strong>{{ g.group_name }}</strong>: {% if g.successor %}{{ g.successor }} becomes the admin{% else %}nobody is left to take over{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
     <form method="post" novalidate>
       {% csrf_token %}
       {% include 'includes/form_errors.html' %}
