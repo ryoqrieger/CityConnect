@@ -202,6 +202,10 @@ def block_user(me, target_id):
                          AND LEAST(sender_id, receiver_id) = LEAST(%s, %s)
                          AND GREATEST(sender_id, receiver_id) = GREATEST(%s, %s)""",
                     (me, target_id, me, target_id))
+        # an invitation between the two must not come back if the block is lifted later
+        cur.execute("""DELETE FROM group_invite
+                       WHERE (userid = %s AND invited_by = %s) OR (userid = %s AND invited_by = %s)""",
+                    (me, target_id, target_id, me))
         return 'blocked'
 
 

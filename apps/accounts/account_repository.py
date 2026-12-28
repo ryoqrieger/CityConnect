@@ -160,6 +160,12 @@ def export_data(user_id):
                                           (g.created_by = %(u)s) AS created_by_me
                                    FROM user_group ug JOIN grouptable g ON g.group_id = ug.group_id
                                    WHERE ug.userid = %(u)s ORDER BY ug.joined_at""", p),
+            'group_invitations': _all(
+                cur, """SELECT g.group_name AS group, CASE WHEN i.userid = %(u)s THEN 'received' ELSE 'sent' END
+                                     AS direction, u.username AS other_person, i.created_at AS date
+                        FROM group_invite i JOIN grouptable g ON g.group_id = i.group_id
+                             JOIN users u ON u.userid = CASE WHEN i.userid = %(u)s THEN i.invited_by ELSE i.userid END
+                        WHERE %(u)s IN (i.userid, i.invited_by) ORDER BY i.created_at""", p),
             'posts': _all(cur, """SELECT g.group_name AS group, p.content, p.post_time AS posted
                                   FROM grouppost p JOIN grouptable g ON g.group_id = p.group_id
                                   WHERE p.userid = %(u)s ORDER BY p.post_time""", p),

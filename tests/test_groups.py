@@ -337,34 +337,6 @@ class GroupAdminToolsTests(DBTestCase):
         self.assertGreaterEqual(count("SELECT COUNT(*) AS n FROM user_group WHERE group_id = %s AND role = 'admin'",
                                       self.pub), 1)
 
-    def test_adding_friends_to_a_private_group(self):
-        add = lambda name: self.adm.post(f'/groups/{self.priv}/members/add/', {'username': name})
-        self.assertIn('Add a friend', self.adm.get(f'/groups/{self.priv}/members/').content.decode())
-        self.assertNotIn('Add a friend', self.adm.get(f'/groups/{self.pub}/members/').content.decode())
-        add('out')
-        self.assertIsNone(role_in(self.out, self.priv), 'non-friends are refused')
-        befriend(self.admin, self.out)
-        add('OUT')
-        self.assertEqual(role_in(self.out, self.priv), 'member')
-        add('out')
-        self.assertEqual(count('SELECT COUNT(*) AS n FROM user_group WHERE userid = %s AND group_id = %s',
-                               self.out['userid'], self.priv), 1)
-        self.assertEqual(login(self.out).get(f'/groups/{self.priv}/').status_code, 200)
-        add('no_such_user')
-        add('')
-
-    def test_restricted_friends_cannot_be_added_and_members_cannot_add(self):
-        bad = make_user('shanto', is_restricted=True)
-        befriend(self.admin, bad)
-        self.adm.post(f'/groups/{self.priv}/members/add/', {'username': 'shanto'})
-        self.assertIsNone(role_in(bad, self.priv))
-        befriend(self.m1, self.out)
-        self.mem.post(f'/groups/{self.priv}/members/add/', {'username': 'out'})
-        self.assertIsNone(role_in(self.out, self.priv))
-        befriend(self.admin, self.out)
-        self.adm.post(f'/groups/{self.pub}/members/add/', {'username': 'out'})
-        self.assertIsNone(role_in(self.out, self.pub), 'public groups use Join, not Add')
-
     def test_delete_group_needs_the_typed_name_and_removes_everything(self):
         post = make_post(self.pub, self.m1)
         make_comment(post, self.m2)

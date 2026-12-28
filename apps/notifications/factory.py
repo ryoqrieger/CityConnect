@@ -136,6 +136,18 @@ class GroupAdminCreator(NotificationCreator):
                            reverse('groups:detail', args=[details['group_id']]))
 
 
+class GroupInviteCreator(NotificationCreator):
+    """Tells a person that a friend invited them to a private group."""
+    notif_type = 'group_invite'
+
+    def create(self, recipient_id, **details):
+        label = details['group_name']
+        if len(label) > NOTIFICATION_SUBJECT_SHOWN:
+            label = label[:NOTIFICATION_SUBJECT_SHOWN].rstrip() + '…'
+        return self._build(recipient_id, f'{details["inviter_name"]} invited you to join "{label}".',
+                           reverse('groups:list'))
+
+
 class EventCancelledCreator(NotificationCreator):
     """Tells people going to an event that it is gone because the person who organised it left CityConnect."""
     notif_type = 'event_cancelled'
@@ -198,3 +210,4 @@ notification_factory.register(EventCancelledCreator())
 notification_factory.register(EventReminderCreator())
 notification_factory.register(WaitlistPromotedCreator())
 notification_factory.register(GroupAdminCreator())
+notification_factory.register(GroupInviteCreator())

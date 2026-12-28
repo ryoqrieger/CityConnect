@@ -16,7 +16,7 @@ RATE_LIMIT_CLEANUP_ONE_IN = 50  # about one rate-limit write in 50 also deletes 
 DB_TABLES = (
     'city', 'neighborhood', 'users', 'interest', 'user_interest',
     'friendship', 'friendrequest', 'mail',
-    'grouptable', 'group_interest', 'user_group', 'grouppost', 'groupcomment',
+    'grouptable', 'group_interest', 'user_group', 'group_invite', 'grouppost', 'groupcomment',
     'event', 'event_participation', 'event_waitlist', 'user_rating', 'notification',
     'admin_log', 'rate_limit', 'report', 'user_block', 'email_change',
 )
@@ -27,6 +27,9 @@ DJANGO_TABLES = ('django_session', 'django_cache')
 GENDER_CHOICES = ('Male', 'Female', 'Other')
 FRIEND_REQUEST_STATUSES = ('pending', 'accepted', 'declined')
 GROUP_ROLES = ('member', 'admin')
+GROUP_INVITES_SHOWN = 100                  # waiting invitations listed on one page
+GROUP_INVITE_RATE_MAX = 30                 # invitations one admin may send ...
+GROUP_INVITE_RATE_WINDOW = 3600            # ... per hour
 MATCH_SCOPES = ('city', 'neighborhood', 'mutual')
 PEOPLE_SUGGESTIONS_SHOWN = 4   # "People you may know" on the dashboard
 MUTUAL_NAMES_SHOWN = 3         # mutual friends named next to a count
@@ -91,7 +94,7 @@ BADGE_POLL_SECONDS = 60  # how often an open tab asks for fresh badge counts (re
 # Must match the CHECK constraint on notification.notif_type in schema/schema.sql
 NOTIFICATION_TYPES = ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
                       'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted',
-                      'group_admin')
+                      'group_admin', 'group_invite')
 NOTIFICATION_SUBJECT_SHOWN = 60  # characters of a mail subject shown in its notification
 
 # --- Events -----------------------------------------------------------------

@@ -336,37 +336,6 @@ def set_role(actor, group_id, target, role):
         return 'changed'
 
 
-def add_member_by_username(actor, group_id, username):
-    """
-    Admins add a FRIEND of theirs to a PRIVATE group.
-    Returns 'added' (with the username) or one of: forbidden, public, not_found, restricted, not_friend, already.
-    """
-    with db_cursor(commit=True) as cur:
-        roles = _lock_members(cur, group_id)
-        if roles.get(actor) != 'admin':
-            return 'forbidden', None
-        cur.execute('SELECT is_private FROM grouptable WHERE group_id = %s', (group_id,))
-        if not cur.fetchone()['is_private']:
-            return 'public', None
-        cur.execute('SELECT userid, username, is_restricted FROM users WHERE LOWER(username) = LOWER(%s)',
-                    (username,))
-        user = cur.fetchone()
-        if user is None:
-            return 'not_found', None
-        if user['is_restricted']:
-            return 'restricted', user['username']
-        if user['userid'] in roles:
-            return 'already', user['username']
-        cur.execute("""SELECT 1 FROM friendship
-                       WHERE user1_id = LEAST(%s, %s) AND user2_id = GREATEST(%s, %s)""",
-                    (actor, user['userid'], actor, user['userid']))
-        if cur.fetchone() is None:
-            return 'not_friend', user['username']
-        cur.execute("INSERT INTO user_group (userid, group_id, role) VALUES (%s, %s, 'member')",
-                    (user['userid'], group_id))
-        return 'added', user['username']
-
-
 def delete_group(actor, group_id, confirm_name):
     """'deleted', 'forbidden' or 'name_mismatch'. Posts, comments, memberships and events go with it."""
     with db_cursor(commit=True) as cur:

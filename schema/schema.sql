@@ -1,6 +1,6 @@
 DROP TABLE IF EXISTS
     event_waitlist, email_change, user_block, report, rate_limit, admin_log, notification, user_rating, event_participation, event,
-    groupcomment, grouppost, user_group, group_interest, grouptable,
+    groupcomment, grouppost, group_invite, user_group, group_interest, grouptable,
     mail, friendrequest, friendship, user_interest, interest,
     users, neighborhood, city
 CASCADE;
@@ -159,6 +159,18 @@ CREATE TABLE user_group (
 );
 CREATE INDEX user_group_group_idx ON user_group (group_id);
 
+-- A waiting invitation to a private group. Accepting, declining or cancelling removes the row.
+CREATE TABLE group_invite (
+    group_id   INT NOT NULL REFERENCES grouptable(group_id) ON DELETE CASCADE,
+    userid     INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    invited_by INT NOT NULL REFERENCES users(userid) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (group_id, userid),
+    CHECK (userid <> invited_by)
+);
+CREATE INDEX group_invite_user_idx ON group_invite (userid);
+CREATE INDEX group_invite_inviter_idx ON group_invite (invited_by);
+
 CREATE TABLE grouppost (
     post_id   SERIAL PRIMARY KEY,
     group_id  INT NOT NULL REFERENCES grouptable(group_id) ON DELETE CASCADE,
@@ -240,7 +252,7 @@ CREATE TABLE notification (
     notif_type      VARCHAR(50) NOT NULL
                     CHECK (notif_type IN ('friend_request', 'request_accepted', 'new_mail', 'event_created', 'content_removed',
                           'report_reviewed', 'event_cancelled', 'event_reminder', 'waitlist_promoted',
-                          'group_admin')),
+                          'group_admin', 'group_invite')),
     message         TEXT NOT NULL,
     url             VARCHAR(255) NOT NULL DEFAULT '',
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,

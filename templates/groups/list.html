@@ -7,6 +7,27 @@
   <a class="btn btn-sm btn-primary" href="{% url 'groups:create' %}">Create a group ↗</a>
 </div>
 
+{% if invites %}
+  <div class="card card-white mb-4">
+    <h3>Invitations</h3>
+    <ul class="member-list suggestion-list">
+      {% for i in invites %}
+        <li>
+          <span class="table-user"><strong>{{ i.group_name }}</strong>
+            <span class="badge badge-purple">Private</span></span>
+          <span class="text-muted">{{ i.invited_by_name }} invited you · {{ i.member_count }} member{{ i.member_count|pluralize }}</span>
+          <div class="table-actions">
+            <form method="post" action="{% url 'groups:invite_accept' i.group_id %}">{% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-success">Accept</button></form>
+            <form method="post" action="{% url 'groups:invite_decline' i.group_id %}">{% csrf_token %}
+              <button type="submit" class="btn btn-sm">Decline</button></form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
 <div class="flex flex-wrap items-center gap-2 mb-4">
   <div class="flex flex-wrap gap-1" role="group" aria-label="Which groups">
     <a class="btn btn-sm{% if tab == 'discover' %} btn-primary{% endif %}" href="?tab=discover{% if interest_id %}&amp;interest={{ interest_id }}{% endif %}">Discover</a>

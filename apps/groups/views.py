@@ -8,13 +8,14 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from apps.accounts import repository as accounts_repository
 from apps.accounts.auth import safe_next_url
-from apps.core.components import (GROUP_EVENTS_SHOWN, GROUP_MEMBERS_SHOWN, GROUP_WRITE_RATE_MAX, GROUP_WRITE_RATE_WINDOW,
+from apps.core.components import (GROUP_EVENTS_SHOWN, GROUP_INVITE_RATE_MAX, GROUP_INVITE_RATE_WINDOW,
+                                  GROUP_MEMBERS_SHOWN, GROUP_WRITE_RATE_MAX, GROUP_WRITE_RATE_WINDOW,
                                   GROUPS_PER_PAGE, MEMBERS_PER_PAGE, POSTS_PER_PAGE)
 from apps.core.decorators import login_required_custom
 from apps.core.ratelimit import hit_fixed_window
 from apps.core.utils import local_now, paginate, parse_page, querystring_without_page
 from apps.events import repository as events_repository
-from apps.groups import repository
+from apps.groups import invitations, repository
 from apps.groups.forms import CommentForm, GroupForm, MemberAddForm, PostForm
 from apps.notifications.services import notify
 
@@ -41,6 +42,7 @@ def group_list(request):
     try:
         pager = paginate(repository.count_groups(me, tab, interest_id), parse_page(request), GROUPS_PER_PAGE)
         rows = repository.list_groups(me, tab, interest_id, pager.per_page, pager.offset)
+        invites = invitations.for_user(me)
         interests = accounts_repository.get_interests()
     except Exception:
         logger.exception('Could not load groups')
@@ -48,7 +50,7 @@ def group_list(request):
         return redirect('accounts:dashboard')
     return render(request, 'groups/list.html', {
         'rows': rows, 'pager': pager, 'tab': tab, 'interest_id': interest_id, 'interests': interests,
-        'querystring': querystring_without_page(request),
+        'querystring': querystring_without_page(request), 'invites': invites,
     })
 
 
@@ -286,6 +288,8 @@ def members(request, group_id):
         pager = paginate(repository.count_members(group_id), parse_page(request), MEMBERS_PER_PAGE)
         rows = repository.list_members_page(group_id, pager.per_page, pager.offset)
         only_admin = group['my_role'] == 'admin' and repository.count_admins(group_id) == 1
+        invited = (invitations.for_group(group_id)
+                   if group['my_role'] == 'admin' and group['is_private'] else [])
     except Http404:
         raise
     except Exception:
@@ -294,7 +298,7 @@ def members(request, group_id):
         return redirect('groups:detail', group_id=group_id)
     return render(request, 'groups/members.html', {
         'group': group, 'rows': rows, 'pager': pager, 'is_admin': group['my_role'] == 'admin',
-        'next_url': request.get_full_path(), 'add_form': MemberAddForm(), 'only_admin': only_admin,
+        'next_url': request.get_full_path(), 'add_form': MemberAddForm(), 'only_admin': only_admin, 'invited': invited,
     })
 
 
@@ -378,30 +382,84 @@ def step_down(request, group_id):
 
 @login_required_custom
 @require_POST
-def member_add(request, group_id):
+def member_invite(request, group_id):
     form = MemberAddForm(request.POST)
     me = request.current_user['userid']
-    _visible_group(group_id, me)
-    if form.is_valid():
-        try:
-            outcome, username = repository.add_member_by_username(me, group_id, form.cleaned_data['username'])
-        except Exception:
-            logger.exception('Could not add the member')
-            messages.error(request, GENERIC_ERROR)
-        else:
-            text = {
-                'added': (messages.success, f'{username} was added to the group.'),
-                'forbidden': (messages.error, 'Only group admins can do that.'),
-                'public': (messages.info, 'People join public groups themselves.'),
-                'not_found': (messages.error, 'No one has that username.'),
-                'restricted': (messages.error, 'That account cannot be added.'),
-                'not_friend': (messages.error, 'You can only add your friends. Send them a friend request first.'),
-                'already': (messages.info, f'{username} is already a member.'),
-            }[outcome]
-            text[0](request, text[1])
+    group = _visible_group(group_id, me)
+    if not form.is_valid():
+        messages.error(request, 'Please type a username.')
+        return _back_to_members(request, group_id)
+    try:
+        if not hit_fixed_window('group_invite', str(me), GROUP_INVITE_RATE_MAX, GROUP_INVITE_RATE_WINDOW):
+            messages.error(request, 'You are inviting people too fast. Please try again later.')
+            return _back_to_members(request, group_id)
+        outcome, user = invitations.invite(me, group_id, form.cleaned_data['username'])
+    except Exception:
+        logger.exception('Could not send the invitation')
+        messages.error(request, GENERIC_ERROR)
+        return _back_to_members(request, group_id)
+    name = user['username'] if user else ''
+    level, text = {
+        'invited': (messages.success, f'Invitation sent to {name}.'),
+        'forbidden': (messages.error, 'Only group admins can do that.'),
+        'public': (messages.info, 'People join public groups themselves.'),
+        'not_found': (messages.error, 'No one has that username.'),
+        'restricted': (messages.error, 'That account cannot be invited.'),
+        'not_friend': (messages.error, 'You can only invite your friends. Send them a friend request first.'),
+        'member': (messages.info, f'{name} is already a member.'),
+        'pending': (messages.info, f'{name} already has an invitation waiting.'),
+    }[outcome]
+    level(request, text)
+    if outcome == 'invited':
+        notify('group_invite', user['userid'], inviter_name=request.current_user['username'],
+               group_name=group['group_name'])
+    return _back_to_members(request, group_id)
+
+
+@login_required_custom
+@require_POST
+def invite_cancel(request, group_id, user_id):
+    outcomes = {
+        'cancelled': (messages.success, 'Invitation cancelled.'),
+        'forbidden': (messages.error, 'Only group admins can do that.'),
+        'missing': (messages.info, 'That invitation is no longer waiting.'),
+    }
+    _member_action(request, group_id, lambda me: invitations.cancel(me, group_id, user_id), outcomes)
+    return _back_to_members(request, group_id)
+
+
+# No _visible_group here: the person answering is not a member, so the private group is hidden from them.
+# The invitation itself is the permission, and without a live one nothing happens.
+@login_required_custom
+@require_POST
+def invite_accept(request, group_id):
+    try:
+        outcome = invitations.accept(request.current_user['userid'], group_id)
+    except Exception:
+        logger.exception('Could not accept the invitation')
+        messages.error(request, GENERIC_ERROR)
+        return redirect('groups:list')
+    if outcome == 'accepted':
+        messages.success(request, 'You joined the group.')
+        return redirect('groups:detail', group_id=group_id)
+    messages.info(request, 'That invitation is no longer available.')
+    return redirect('groups:list')
+
+
+@login_required_custom
+@require_POST
+def invite_decline(request, group_id):
+    try:
+        outcome = invitations.decline(request.current_user['userid'], group_id)
+    except Exception:
+        logger.exception('Could not decline the invitation')
+        messages.error(request, GENERIC_ERROR)
     else:
-        messages.error(request, form.errors['username'][0])
-    return redirect(reverse('groups:members', args=[group_id]))
+        if outcome == 'declined':
+            messages.success(request, 'Invitation declined.')
+        else:
+            messages.info(request, 'That invitation is no longer available.')
+    return redirect('groups:list')
 
 
 @login_required_custom

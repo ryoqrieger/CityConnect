@@ -9,14 +9,27 @@
 
 {% if is_admin and group.is_private %}
   <div class="card card-white mb-4">
-    <h3>Add a friend to this private group</h3>
-    <form method="post" action="{% url 'groups:member_add' group.group_id %}" class="comment-form">
+    <h3>Invite a friend to this private group</h3>
+    <form method="post" action="{% url 'groups:member_invite' group.group_id %}" class="comment-form">
       {% csrf_token %}
       <label class="sr-only" for="add-username">Username</label>
       <input type="text" id="add-username" name="username" class="form-input" maxlength="30" placeholder="Their username" required>
-      <button type="submit" class="btn btn-sm btn-primary">Add ↗</button>
+      <button type="submit" class="btn btn-sm btn-primary">Invite ↗</button>
     </form>
-    <p class="form-hint">You can only add people who are your friends.</p>
+    <p class="form-hint">You can only invite your friends. They join when they accept.</p>
+    {% if invited %}
+      <h3>Waiting for an answer</h3>
+      <ul class="member-list suggestion-list">
+        {% for i in invited %}
+          <li>
+            <a class="table-user" href="{% url 'accounts:user_profile' i.userid %}"><strong>{{ i.username }}</strong></a>
+            <span class="text-muted">invited by {{ i.invited_by_name }}, {{ i.created_at|date:"M j, Y" }}</span>
+            <form method="post" action="{% url 'groups:invite_cancel' group.group_id i.userid %}">{% csrf_token %}
+              <button type="submit" class="btn btn-sm">Cancel</button></form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   </div>
 {% endif %}
 
