@@ -1399,6 +1399,17 @@ a.table-user:hover strong {
 .mail-table td {
   vertical-align: middle;
 }
+.mail-search,
+.mail-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.mail-search .form-input {
+  flex: 1 1 12rem;
+}
 .mail-unread .mail-subject,
 .mail-unread .table-user strong {
   font-weight: 800;
@@ -1408,6 +1419,7 @@ a.table-user:hover strong {
 }
 .mail-subject-cell {
   max-width: 420px;
+  min-width: 14rem;
 }
 .mail-link {
   display: block;

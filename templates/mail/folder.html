@@ -18,13 +18,35 @@
 {% include 'mail/_tabs.html' %}
 
 <div class="card card-white">
+  <form method="get" class="mail-search" role="search">
+    <label class="sr-only" for="mail-q">Search this folder</label>
+    <input type="search" id="mail-q" name="q" value="{{ query }}" class="form-input" maxlength="{{ search_max }}" placeholder="Search mail">
+    <button type="submit" class="btn btn-sm">Search</button>
+    {% if query %}<a class="btn btn-sm" href="{% url 'mail:'|add:folder %}">Clear</a>{% endif %}
+  </form>
   {% if rows %}
+    <form method="post" action="{% url 'mail:bulk' folder %}" id="mail-bulk" class="mail-bulk">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <span class="text-muted">With ticked:</span>
+      {% if folder == 'bin' %}
+        <button type="submit" name="action" value="restore" class="btn btn-sm">Restore</button>
+        <button type="submit" name="action" value="purge" class="btn btn-sm btn-danger" data-confirm="Delete the ticked mails forever? This cannot be undone.">Delete forever</button>
+      {% else %}
+        {% if folder == 'inbox' %}
+          <button type="submit" name="action" value="read" class="btn btn-sm">Mark read</button>
+          <button type="submit" name="action" value="unread" class="btn btn-sm">Mark unread</button>
+        {% endif %}
+        <button type="submit" name="action" value="delete" class="btn btn-sm btn-danger">Delete</button>
+      {% endif %}
+    </form>
     <div class="table-wrap">
       <table class="data-table mail-table">
-        <thead><tr><th>{% if folder == 'sent' %}To{% elif folder == 'bin' %}Person{% else %}From{% endif %}</th><th>Subject</th><th>Date</th><th>Actions</th></tr></thead>
+        <thead><tr><th><input type="checkbox" data-check-all="ids" aria-label="Tick every mail on this page"></th><th>{% if folder == 'sent' %}To{% elif folder == 'bin' %}Person{% else %}From{% endif %}</th><th>Subject</th><th>Date</th><th>Actions</th></tr></thead>
         <tbody>
           {% for row in rows %}
           <tr class="{% if folder == 'inbox' and not row.is_read %}mail-unread{% endif %}">
+            <td><input type="checkbox" name="ids" value="{{ row.mail_id }}" form="mail-bulk" aria-label="Tick the mail {{ row.subject }}"></td>
             <td>
               <a class="table-user" href="{% url 'accounts:user_profile' row.other_id %}">
                 {% include 'includes/avatar.html' with user_id=row.other_id username=row.other_name has_avatar=row.other_has_avatar size='sm' %}
@@ -39,7 +61,7 @@
             </td>
             <td class="mail-date">
               {{ row.sent_at|date:"M j, Y H:i" }}
-              {% if folder == 'sent' %}<span class="badge{% if row.is_read %} badge-success{% endif %}">{% if row.is_read %}Read{% else %}Unread{% endif %}</span>{% endif %}
+              {% if folder == 'sent' %}<span class="badge{% if row.seen_by_receiver %} badge-success{% endif %}">{% if row.seen_by_receiver %}Read{% else %}Unread{% endif %}</span>{% endif %}
               {% if folder == 'bin' %}<span class="badge">{% if row.is_sender %}Sent{% else %}Received{% endif %}</span>{% endif %}
             </td>
             <td>
@@ -63,17 +85,19 @@
         </tbody>
       </table>
     </div>
-    {% include 'includes/pagination.html' with pager=pager %}
+    {% include 'includes/pagination.html' with pager=pager querystring=querystring %}
   {% else %}
     <div class="empty-state">
-      {% if folder == 'sent' %}
+      {% if query %}
+        <p>No mail here matches "{{ query }}".</p>
+      {% elif folder == 'sent' %}
         <p>You have not sent any mail yet.</p>
       {% elif folder == 'bin' %}
         <p>The Bin is empty. Deleted mail waits here until you delete it forever.</p>
       {% else %}
         <p>Your inbox is empty.</p>
       {% endif %}
-      {% if folder != 'bin' %}<a class="btn btn-sm btn-primary" href="{% url 'mail:compose' %}">Write a mail</a>{% endif %}
+      {% if folder != 'bin' and not query %}<a class="btn btn-sm btn-primary" href="{% url 'mail:compose' %}">Write a mail</a>{% endif %}
     </div>
   {% endif %}
 </div>

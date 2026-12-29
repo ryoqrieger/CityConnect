@@ -6,9 +6,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from apps.accounts.auth import safe_next_url
-from apps.core.components import MAIL_FRIEND_CHOICES, MAIL_PER_PAGE
+from apps.core.components import MAIL_BULK_MAX, MAIL_FRIEND_CHOICES, MAIL_PER_PAGE, MAIL_SEARCH_MAX
 from apps.core.decorators import login_required_custom
-from apps.core.utils import paginate, parse_page
+from apps.core.utils import paginate, parse_page, querystring_without_page
 from apps.mail import repository, services
 from apps.mail.forms import ComposeForm
 from apps.mail.services import MailError
@@ -16,6 +16,13 @@ from apps.mail.services import MailError
 logger = logging.getLogger(__name__)
 
 GENERIC_ERROR = 'Something went wrong. Please try again in a moment.'
+
+# Bulk actions: which each folder offers, and how to say what happened
+_BULK = {
+    'inbox': {'read': 'marked as read', 'unread': 'marked as unread', 'delete': 'moved to the Bin'},
+    'sent': {'delete': 'moved to the Bin'},
+    'bin': {'restore': 'restored', 'purge': 'deleted forever'},
+}
 
 
 @login_required_custom
@@ -26,18 +33,18 @@ def index(request):
 
 def _folder(request, folder):
     me = request.current_user['userid']
+    # PostgreSQL text cannot hold a NUL character, so it is dropped from the search
+    query = request.GET.get('q', '').replace('\x00', '').strip()[:MAIL_SEARCH_MAX]
     try:
-        pager = paginate(repository.count_folder(me, folder), parse_page(request), MAIL_PER_PAGE)
-        if folder == 'bin':
-            rows = repository.list_bin(me, pager.per_page, pager.offset)
-        else:
-            rows = repository.list_folder(me, folder, pager.per_page, pager.offset)
+        pager = paginate(repository.count_folder(me, folder, query), parse_page(request), MAIL_PER_PAGE)
+        rows = repository.list_folder(me, folder, pager.per_page, pager.offset, query)
     except Exception:
         logger.exception('Could not load the %s folder', folder)
         messages.error(request, 'Could not load your mail. Please try again.')
         return redirect('accounts:dashboard')
     return render(request, 'mail/folder.html', {
-        'folder': folder, 'rows': rows, 'pager': pager, 'next_url': request.get_full_path()})
+        'folder': folder, 'rows': rows, 'pager': pager, 'next_url': request.get_full_path(),
+        'query': query, 'querystring': querystring_without_page(request), 'search_max': MAIL_SEARCH_MAX})
 
 
 @login_required_custom
@@ -184,3 +191,48 @@ def empty_bin(request):
     else:
         messages.info(request, 'Your Bin is already empty.')
     return redirect('mail:bin')
+
+
+def _run_bulk(me, action, mail_ids):
+    """How many mails changed."""
+    if action in ('read', 'unread'):
+        return repository.set_read(me, mail_ids, action == 'read')
+    run = {'delete': repository.move_many_to_bin, 'restore': repository.restore_many,
+           'purge': repository.purge_many}[action]
+    return run(me, mail_ids)
+
+
+@login_required_custom
+@require_POST
+def bulk(request, folder):
+    """One action on every ticked mail of a folder."""
+    if folder not in _BULK:
+        raise Http404('No such folder.')
+    default = f'mail:{folder}'
+    action = request.POST.get('action', '')
+    mail_ids = [int(i) for i in request.POST.getlist('ids')[:MAIL_BULK_MAX]
+                if i.isascii() and i.isdigit() and len(i) < 10]
+    if action not in _BULK[folder]:
+        messages.error(request, 'Choose one of the buttons above the list.')
+    elif not mail_ids:
+        messages.info(request, 'Tick at least one mail first.')
+    else:
+        try:
+            count = _run_bulk(request.current_user['userid'], action, mail_ids)
+        except Exception:
+            logger.exception('Bulk mail action failed')
+            messages.error(request, GENERIC_ERROR)
+        else:
+            if count:
+                messages.success(request, f'{count} mail{"s" if count != 1 else ""} {_BULK[folder][action]}.')
+            else:
+                messages.info(request, 'Nothing needed changing.')
+    return redirect(safe_next_url(request, default))
+
+
+@login_required_custom
+@require_POST
+def mark_unread(request, mail_id):
+    """From an open mail. Always goes back to the Inbox, because reopening the mail would mark it read."""
+    return _bin_action(request, mail_id, lambda me, mail: repository.set_read(me, [mail], False) == 1,
+                       'Marked as unread.', 'That mail could not be marked as unread.', 'mail:inbox')

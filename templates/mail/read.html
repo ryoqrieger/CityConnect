@@ -37,6 +37,10 @@
         <input type="hidden" name="next" value="{% url 'mail:bin' %}">
         <button type="submit" class="btn btn-danger">Delete forever</button></form>
     {% else %}
+      {% if not mail.is_sender %}
+        <form method="post" action="{% url 'mail:mark_unread' mail.mail_id %}">{% csrf_token %}
+          <button type="submit" class="btn">Mark as unread</button></form>
+      {% endif %}
       <form method="post" action="{% url 'mail:delete' mail.mail_id %}">{% csrf_token %}
         <input type="hidden" name="next" value="{% if mail.is_sender %}{% url 'mail:sent' %}{% else %}{% url 'mail:inbox' %}{% endif %}">
         <button type="submit" class="btn btn-danger">Delete</button></form>

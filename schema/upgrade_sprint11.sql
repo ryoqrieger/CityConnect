@@ -18,3 +18,6 @@ CREATE TABLE IF NOT EXISTS group_invite (
 );
 CREATE INDEX IF NOT EXISTS group_invite_user_idx ON group_invite (userid);
 CREATE INDEX IF NOT EXISTS group_invite_inviter_idx ON group_invite (invited_by);
+
+-- Mail can be marked unread again ------------------------------------------
+ALTER TABLE mail ADD COLUMN IF NOT EXISTS was_read BOOLEAN NOT NULL DEFAULT FALSE;

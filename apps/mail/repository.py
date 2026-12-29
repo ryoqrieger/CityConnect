@@ -1,6 +1,7 @@
 """All SQL for mail. Every person has their own copy of the folders: Inbox and Sent hide
 mail that person has moved to the bin or deleted forever, whatever the other person did."""
 from apps.core.db import db_cursor
+from apps.core.search import like_pattern
 
 # What each folder shows, from the point of view of "me" (%(me)s).
 _FOLDERS = {
@@ -19,43 +20,51 @@ _BIN_WHERE = """((m.receiver_id = %(me)s AND m.receiver_binned_at IS NOT NULL AN
               OR (m.sender_id = %(me)s AND m.sender_binned_at IS NOT NULL AND NOT m.sender_purged))"""
 
 
-def count_folder(me, folder):
+def _other_person(folder):
+    """SQL for the other person of a mail: who wrote it (Inbox), who got it (Sent), either (Bin)."""
+    if folder == 'bin':
+        return 'CASE WHEN m.sender_id = %(me)s THEN m.receiver_id ELSE m.sender_id END'
+    return _FOLDERS[folder]['other']
+
+
+def _folder_where(folder, query):
+    """(WHERE text, extra parameters). With a search, it looks at the person, the subject and the body."""
     where = _BIN_WHERE if folder == 'bin' else _FOLDERS[folder]['where']
+    if not query:
+        return where, {}
+    where = f"""{where}
+        AND (u.username ILIKE %(contains)s OR m.subject ILIKE %(contains)s OR m.body ILIKE %(contains)s)"""
+    return where, {'contains': like_pattern(query)[0]}
+
+
+def count_folder(me, folder, query=''):
+    where, params = _folder_where(folder, query)
     with db_cursor() as cur:
-        cur.execute(f'SELECT COUNT(*) AS n FROM mail m WHERE {where}', {'me': me})
+        cur.execute(f"""SELECT COUNT(*) AS n FROM mail m JOIN users u ON u.userid = {_other_person(folder)}
+                        WHERE {where}""", {'me': me, **params})
         return cur.fetchone()['n']
 
 
-def list_bin(me, limit, offset):
-    """My Bin: mail I received and mail I sent that I moved to the bin, most recently binned first."""
+def list_folder(me, folder, limit, offset, query=''):
+    """
+    One page of a folder. Inbox and Sent are newest first; the Bin is most recently binned first.
+    `other_*` is the other person. `is_sender` tells the two kinds apart in the Bin.
+    """
+    where, params = _folder_where(folder, query)
+    order = 'm.sent_at DESC'
+    if folder == 'bin':
+        order = 'CASE WHEN m.sender_id = %(me)s THEN m.sender_binned_at ELSE m.receiver_binned_at END DESC'
     with db_cursor() as cur:
         cur.execute(f"""
             SELECT m.mail_id, m.subject, LEFT(m.body, 100) AS snippet, m.sent_at, m.is_read,
-                   (m.sender_id = %(me)s) AS is_sender,
+                   (m.is_read OR m.was_read) AS seen_by_receiver, (m.sender_id = %(me)s) AS is_sender,
                    u.userid AS other_id, u.username AS other_name, (u.avatar_data IS NOT NULL) AS other_has_avatar
             FROM mail m
-            JOIN users u ON u.userid = CASE WHEN m.sender_id = %(me)s THEN m.receiver_id ELSE m.sender_id END
-            WHERE {_BIN_WHERE}
-            ORDER BY CASE WHEN m.sender_id = %(me)s THEN m.sender_binned_at ELSE m.receiver_binned_at END DESC,
-                     m.mail_id DESC
+            JOIN users u ON u.userid = {_other_person(folder)}
+            WHERE {where}
+            ORDER BY {order}, m.mail_id DESC
             LIMIT %(limit)s OFFSET %(offset)s
-        """, {'me': me, 'limit': limit, 'offset': offset})
-        return cur.fetchall()
-
-
-def list_folder(me, folder, limit, offset):
-    """One page of a folder, newest first. `other_*` is the sender (Inbox) or the receiver (Sent)."""
-    spec = _FOLDERS[folder]
-    with db_cursor() as cur:
-        cur.execute(f"""
-            SELECT m.mail_id, m.subject, LEFT(m.body, 100) AS snippet, m.sent_at, m.is_read,
-                   u.userid AS other_id, u.username AS other_name, (u.avatar_data IS NOT NULL) AS other_has_avatar
-            FROM mail m
-            JOIN users u ON u.userid = {spec['other']}
-            WHERE {spec['where']}
-            ORDER BY m.sent_at DESC, m.mail_id DESC
-            LIMIT %(limit)s OFFSET %(offset)s
-        """, {'me': me, 'limit': limit, 'offset': offset})
+        """, {'me': me, 'limit': limit, 'offset': offset, **params})
         return cur.fetchall()
 
 
@@ -84,10 +93,19 @@ def get_mail(me, mail_id):
 
 def mark_read(me, mail_id):
     """Mark a mail I received as read. Returns True when it was unread before."""
+    return set_read(me, [mail_id], True) == 1
+
+
+def set_read(me, mail_ids, read):
+    """
+    Mark mails I RECEIVED as read or unread (anything else in the list is ignored). Returns how many changed.
+    Marking unread remembers that it had been read, so the sender's "Read" label does not go backwards.
+    """
     with db_cursor(commit=True) as cur:
-        cur.execute("""UPDATE mail SET is_read = TRUE
-                       WHERE mail_id = %s AND receiver_id = %s AND NOT is_read""", (mail_id, me))
-        return cur.rowcount == 1
+        cur.execute("""UPDATE mail SET is_read = %(read)s, was_read = was_read OR NOT %(read)s
+                       WHERE mail_id = ANY(%(ids)s) AND receiver_id = %(me)s AND NOT receiver_purged
+                         AND is_read <> %(read)s""", {'me': me, 'ids': mail_ids, 'read': read})
+        return cur.rowcount
 
 
 def find_user_by_username(username):
@@ -126,45 +144,46 @@ def send_mail(me, receiver_id, subject, body):
 
 
 # --- Bin actions. Each only changes MY side of the mail. -----------------------
+# Each works on a list of mails and returns how many changed; ids that are not mine are ignored.
 
-def move_to_bin(me, mail_id):
-    """Inbox/Sent -> Bin. Returns True when something moved."""
+def move_many_to_bin(me, mail_ids):
+    """Inbox/Sent -> Bin."""
     with db_cursor(commit=True) as cur:
         cur.execute("""
             UPDATE mail SET
               receiver_binned_at = CASE WHEN receiver_id = %(me)s THEN NOW() ELSE receiver_binned_at END,
               sender_binned_at   = CASE WHEN sender_id   = %(me)s THEN NOW() ELSE sender_binned_at END
-            WHERE mail_id = %(id)s
+            WHERE mail_id = ANY(%(ids)s)
               AND ((receiver_id = %(me)s AND receiver_binned_at IS NULL AND NOT receiver_purged)
                 OR (sender_id   = %(me)s AND sender_binned_at   IS NULL AND NOT sender_purged))
-        """, {'me': me, 'id': mail_id})
-        return cur.rowcount == 1
+        """, {'me': me, 'ids': mail_ids})
+        return cur.rowcount
 
 
-def restore(me, mail_id):
-    """Bin -> where it came from. Returns True when something was restored."""
+def restore_many(me, mail_ids):
+    """Bin -> where each came from."""
     with db_cursor(commit=True) as cur:
         cur.execute("""
             UPDATE mail SET
               receiver_binned_at = CASE WHEN receiver_id = %(me)s THEN NULL ELSE receiver_binned_at END,
               sender_binned_at   = CASE WHEN sender_id   = %(me)s THEN NULL ELSE sender_binned_at END
-            WHERE mail_id = %(id)s
+            WHERE mail_id = ANY(%(ids)s)
               AND ((receiver_id = %(me)s AND receiver_binned_at IS NOT NULL AND NOT receiver_purged)
                 OR (sender_id   = %(me)s AND sender_binned_at   IS NOT NULL AND NOT sender_purged))
-        """, {'me': me, 'id': mail_id})
-        return cur.rowcount == 1
+        """, {'me': me, 'ids': mail_ids})
+        return cur.rowcount
 
 
-def _purge(cur, me, mail_id=None):
-    """Delete forever (only what is in my Bin). The row itself goes once both people did it."""
+def _purge(cur, me, mail_ids=None):
+    """Delete forever (only what is in my Bin). A row itself goes once both people did it."""
     cur.execute("""
         UPDATE mail SET
           receiver_purged = CASE WHEN receiver_id = %(me)s THEN TRUE ELSE receiver_purged END,
           sender_purged   = CASE WHEN sender_id   = %(me)s THEN TRUE ELSE sender_purged END
-        WHERE (%(id)s::int IS NULL OR mail_id = %(id)s)
+        WHERE (%(ids)s::int[] IS NULL OR mail_id = ANY(%(ids)s::int[]))
           AND ((receiver_id = %(me)s AND receiver_binned_at IS NOT NULL AND NOT receiver_purged)
             OR (sender_id   = %(me)s AND sender_binned_at   IS NOT NULL AND NOT sender_purged))
-    """, {'me': me, 'id': mail_id})
+    """, {'me': me, 'ids': mail_ids})
     count = cur.rowcount
     cur.execute("""DELETE FROM mail
                    WHERE sender_purged AND receiver_purged
@@ -172,9 +191,21 @@ def _purge(cur, me, mail_id=None):
     return count
 
 
-def purge(me, mail_id):
+def purge_many(me, mail_ids):
     with db_cursor(commit=True) as cur:
-        return _purge(cur, me, mail_id) == 1
+        return _purge(cur, me, mail_ids)
+
+
+def move_to_bin(me, mail_id):
+    return move_many_to_bin(me, [mail_id]) == 1
+
+
+def restore(me, mail_id):
+    return restore_many(me, [mail_id]) == 1
+
+
+def purge(me, mail_id):
+    return purge_many(me, [mail_id]) == 1
 
 
 def empty_bin(me):

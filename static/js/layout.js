@@ -60,9 +60,19 @@
 
   /* ---------- 4. Confirm before submit ---------- */
   document.addEventListener('submit', function (e) {
-    var message = e.target.getAttribute('data-confirm');
+    // a button may carry its own question (one form, several actions)
+    var message = (e.submitter && e.submitter.getAttribute('data-confirm')) || e.target.getAttribute('data-confirm');
     if (message && !window.confirm(message)) {
       e.preventDefault();
     }
+  });
+
+  /* ---------- 5. Tick all (<input type="checkbox" data-check-all="name">) ---------- */
+  document.addEventListener('change', function (e) {
+    var name = e.target.getAttribute('data-check-all');
+    if (!name) { return; }
+    document.querySelectorAll('input[type="checkbox"][name="' + name + '"]').forEach(function (box) {
+      box.checked = e.target.checked;
+    });
   });
 })();

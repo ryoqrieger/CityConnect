@@ -118,6 +118,7 @@ CREATE TABLE mail (
     body              TEXT NOT NULL CHECK (BTRIM(body) <> ''),
     sent_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     is_read           BOOLEAN NOT NULL DEFAULT FALSE,
+    was_read          BOOLEAN NOT NULL DEFAULT FALSE,   -- read once, then marked unread again
     -- Each person has their own copy of the folders: moving a mail to the bin
     -- (binned_at) or deleting it forever (purged) never touches the other person's copy.
     sender_binned_at   TIMESTAMPTZ,
