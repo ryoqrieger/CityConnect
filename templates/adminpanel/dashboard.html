@@ -24,19 +24,34 @@
 </div>
 
 <div class="card card-white mb-4">
-  <h3>Sign-ups in the last {{ signups|length }} days</h3>
-  <table class="data-table signup-table">
-    <thead><tr><th>Day</th><th>Sign-ups</th><th><span class="sr-only">Bar</span></th></tr></thead>
-    <tbody>
-      {% for s in signups %}
-      <tr>
-        <td>{{ s.day|date:"D, M j" }}</td>
-        <td><strong>{{ s.signups }}</strong></td>
-        <td><progress class="signup-bar" value="{{ s.signups }}" max="{{ signups_max }}">{{ s.signups }}</progress></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <h3>Activity in the last {{ days|length }} days</h3>
+  <div class="chart-grid">
+    {% for c in charts %}
+    <div>
+      <div class="chart-head"><h4>{{ c.title }}</h4><span><strong>{{ c.total }}</strong> total</span></div>
+      <svg class="chart {{ c.css }}" viewBox="0 0 {{ c.width }} {{ c.box_height }}" preserveAspectRatio="none"
+           role="img" aria-label="{{ c.title }}: {{ c.total }} in the last {{ days|length }} days, at most {{ c.peak }} in one day">
+        {% for bar in c.bars %}
+        <rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ c.bar_width }}" height="{{ bar.height }}"><title>{{ bar.day|date:"D, M j" }}: {{ bar.value }}</title></rect>
+        {% endfor %}
+      </svg>
+      <div class="chart-axis"><span>{{ days.0.day|date:"M j" }}</span><span>Busiest day: {{ c.peak }}</span><span>Today</span></div>
+    </div>
+    {% endfor %}
+  </div>
+  <details class="chart-numbers">
+    <summary>Show the numbers</summary>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Day</th><th>Sign-ups</th><th>Mails</th><th>Events</th><th>Reports</th></tr></thead>
+        <tbody>
+          {% for d in days reversed %}
+          <tr><td>{{ d.day|date:"D, M j" }}</td><td>{{ d.signups }}</td><td>{{ d.mails }}</td><td>{{ d.events }}</td><td>{{ d.reports }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
 </div>
 
 <div class="card card-white">

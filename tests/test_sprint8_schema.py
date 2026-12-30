@@ -8,7 +8,7 @@ from unittest import mock
 from django.conf import settings
 
 from apps.adminpanel import repository as admin_repo
-from apps.core.components import ADMIN_NEW_DAYS, DB_TABLES
+from apps.core.components import ADMIN_CHART_DAYS, ADMIN_NEW_DAYS, DB_TABLES
 from apps.core.db import db_cursor
 from apps.core.search import search_people
 from tests.base import DBTestCase, execute, make_user, one, q
@@ -104,8 +104,8 @@ class DayBoundaryTests(DBTestCase):
         yesterday = today - datetime.timedelta(days=1)
         self._signup_at('late', f'{yesterday} 23:59:59')
         self._signup_at('early', f'{today} 00:00:00')
-        rows = {r['day']: r['signups'] for r in admin_repo.signups_per_day(today)}
+        rows = {r['day']: r['signups'] for r in admin_repo.daily_activity(today)}
         self.assertEqual(rows[yesterday], 1)
         self.assertEqual(rows[today], 1)
-        self.assertEqual(len(rows), ADMIN_NEW_DAYS)
+        self.assertEqual(len(rows), ADMIN_CHART_DAYS)
         self.assertEqual(sum(rows.values()), 2)

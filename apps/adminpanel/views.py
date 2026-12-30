@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
 from apps.accounts.auth import safe_next_url
-from apps.adminpanel import activity, moderation, repository
+from apps.adminpanel import activity, charts, moderation, repository
 from apps.core.components import (ADMIN_ACTION_RATE_MAX, ADMIN_ACTION_RATE_WINDOW, ADMIN_REASON_MAX,
                                   ADMIN_RECENT_SHOWN, ADMIN_ROWS_PER_PAGE, ADMIN_SEARCH_MAX,
                                   ADMIN_USERS_PER_PAGE)
@@ -52,15 +52,15 @@ def dashboard(request):
     today = local_now().date()
     try:
         stats = repository.get_stats(today)
-        signups = repository.signups_per_day(today)
+        days = repository.daily_activity(today)
         recent = activity.list_log('', 'all', ADMIN_RECENT_SHOWN, 0)
     except Exception:
         logger.exception('Could not load the admin dashboard')
         messages.error(request, GENERIC_ERROR)
-        stats, signups, recent = None, [], []
+        stats, days, recent = None, [], []
     return render(request, 'adminpanel/dashboard.html', {
-        'section': 'dashboard', 'stats': stats, 'signups': signups, 'recent': recent,
-        'signups_max': max([s['signups'] for s in signups] or [1]) or 1,
+        'section': 'dashboard', 'stats': stats, 'recent': recent,
+        'days': days, 'charts': charts.build_charts(days),
     })
 
 

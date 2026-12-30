@@ -60,11 +60,25 @@
   --bg-cream: #F5F0E8;
   --bg-white: #FFFFFF;
   --text-black: #1A1A1A;
+  --ink: #1A1A1A;              /* dark text that stays dark in both themes (used on accent colours) */
+  --line: var(--text-black);   /* borders */
+  --pop: var(--text-black);    /* offset shadows */
   --c-blue: #0066FF;
   --c-orange: #FF6B35;
   --c-green: #00C853;
   --c-purple: #A855F7;
   --c-yellow: #FFB800;
+  --c-link: var(--c-blue);
+
+  /* Dark theme values (applied by the block right after this one) */
+  --dark-bg: #17161A;
+  --dark-surface: #232228;
+  --dark-text: #F2EDE3;
+  --dark-line: #8F897E;
+  --dark-pop: #000000;
+  --dark-link: #7FB2FF;
+  --dark-grid-line: rgba(242, 237, 227, 0.04);
+  --dark-overlay-dim: rgba(0, 0, 0, 0.65);
 
   /* Text colour that stays readable ON each accent colour.
      White on green/orange/purple fails contrast, so those use black. */
@@ -81,15 +95,15 @@
 
   /* Borders & radii */
   --border-width: 3px;
-  --border-thick: 3px solid var(--text-black);
-  --border-thin: 2px solid var(--text-black);
+  --border-thick: 3px solid var(--line);
+  --border-thin: 2px solid var(--line);
   --radius-lg: 24px;
   --radius-md: 16px;
   --radius-sm: 8px;
 
   /* Offset "pop" shadows */
-  --shadow-sm: 4px 4px 0 var(--text-black);
-  --shadow-md: 8px 8px 0 var(--text-black);
+  --shadow-sm: 4px 4px 0 var(--pop);
+  --shadow-md: 8px 8px 0 var(--pop);
 
   /* Spacing scale */
   --space-1: 4px;
@@ -110,6 +124,23 @@
 
   /* Motion */
   --ease: 0.15s ease;
+}
+
+/* Dark theme. static/js/theme.js puts data-theme on <html> before the page is painted. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-cream: var(--dark-bg);
+  --bg-white: var(--dark-surface);
+  --text-black: var(--dark-text);
+  --line: var(--dark-line);
+  --pop: var(--dark-pop);
+  --c-link: var(--dark-link);
+  --grid-line: var(--dark-grid-line);
+  --overlay-dim: var(--dark-overlay-dim);
+  --on-orange: var(--ink);
+  --on-green: var(--ink);
+  --on-purple: var(--ink);
+  --on-yellow: var(--ink);
 }
 
 
@@ -145,7 +176,7 @@ img {
 }
 
 a {
-  color: var(--c-blue);
+  color: var(--c-link);
   font-weight: 600;
 }
 
@@ -221,7 +252,7 @@ hr {
   border: var(--border-thick);
   border-radius: var(--radius-md);
   background: var(--c-yellow);
-  color: var(--text-black);
+  color: var(--on-yellow);
   font-size: 1.4rem;
   font-weight: 700;
   line-height: 1;
@@ -394,6 +425,9 @@ hr {
 }
 
 /* ---------- Mobile menu ---------- */
+.theme-toggle { margin-top: var(--space-5); }
+.theme-toggle[hidden] { display: none; }
+
 .hamburger {
   display: none;
   position: fixed;
@@ -407,7 +441,7 @@ hr {
   border: var(--border-thick);
   border-radius: var(--radius-md);
   background: var(--c-yellow);
-  color: var(--text-black);
+  color: var(--on-yellow);
   font-size: 1.5rem;
   cursor: pointer;
 }
@@ -424,10 +458,10 @@ hr {
     left: 0;
     top: 0;
     transform: translateX(-100%);
-    box-shadow: 8px 0 0 var(--text-black);
   }
   .sidebar.open {
     transform: translateX(0);
+    box-shadow: 8px 0 0 var(--pop);
   }
   .sidebar-backdrop.is-visible {
     display: block;
@@ -563,13 +597,21 @@ hr {
 .link {
   border: none;
   background: none;
-  color: var(--c-blue);
+  color: var(--c-link);
   font-family: inherit;
   font-size: inherit;
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* In dark mode, text and links sitting on an accent colour go back to dark ink */
+:root[data-theme="dark"] :is(.card-orange, .card-green, .card-purple, .card-yellow) {
+  --text-black: var(--ink);
+  --c-link: var(--ink);
+}
+:root[data-theme="dark"] :is(.card-blue, .alert-info) { --c-link: var(--on-blue); }
+:root[data-theme="dark"] :is(.alert-success, .alert-error, .alert-danger, .alert-warning, .form-errors-summary) { --c-link: var(--ink); }
 
 /* ---------- Badges ---------- */
 .badge {
@@ -608,10 +650,10 @@ hr {
   color: var(--text-black);
   font-weight: 600;
 }
-.alert-success { background: var(--c-green); }
+.alert-success { background: var(--c-green); color: var(--on-green); }
 .alert-error,
-.alert-danger  { background: var(--c-orange); }
-.alert-warning { background: var(--c-yellow); }
+.alert-danger  { background: var(--c-orange); color: var(--on-orange); }
+.alert-warning { background: var(--c-yellow); color: var(--on-yellow); }
 .alert-info    { background: var(--c-blue); color: var(--on-blue); }
 .alert-close {
   border: none;
@@ -635,6 +677,7 @@ hr {
   border: var(--border-thick);
   border-radius: var(--radius-md);
   background: var(--c-purple);
+  color: var(--on-purple);
   font-size: 1.4rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -647,9 +690,9 @@ hr {
 .avatar-sm { width: 36px;  height: 36px;  font-size: 1rem;   border-radius: var(--radius-sm); }
 .avatar-lg { width: 100px; height: 100px; font-size: 3rem;   border-radius: var(--radius-lg); }
 .avatar-blue   { background: var(--c-blue);   color: var(--on-blue); }
-.avatar-orange { background: var(--c-orange); }
-.avatar-green  { background: var(--c-green); }
-.avatar-yellow { background: var(--c-yellow); }
+.avatar-orange { background: var(--c-orange); color: var(--on-orange); }
+.avatar-green  { background: var(--c-green); color: var(--on-green); }
+.avatar-yellow { background: var(--c-yellow); color: var(--on-yellow); }
 
 /* ---------- Pagination ---------- */
 .pagination {
@@ -976,6 +1019,7 @@ a.page-link:hover {
   border: var(--border-thick);
   border-radius: var(--radius-md);
   background: var(--c-orange);
+  color: var(--on-orange);
   font-weight: 600;
 }
 
@@ -994,7 +1038,7 @@ a.page-link:hover {
   border: var(--border-thick);
   border-radius: var(--radius-sm);
   background: var(--c-yellow);
-  color: var(--text-black);
+  color: var(--on-yellow);
   font-family: var(--font-main);
   font-size: 0.9rem;
   font-weight: 700;
@@ -1050,7 +1094,7 @@ a.page-link:hover {
   border-bottom: none;
 }
 .data-table tbody tr:hover td {
-  background: var(--c-yellow);
+  background: var(--c-yellow); color: var(--on-yellow);
 }
 .table-actions {
   display: flex;
@@ -1073,29 +1117,40 @@ a.table-user:hover strong {
 
 /* >>>>>>>>>> ADMINPANEL >>>>>>>>>> */
 /* ============================================================
-   ADMIN PANEL - sign-up bars and small helpers
+   ADMIN PANEL - activity charts and small helpers
    ============================================================ */
-.signup-bar {
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.chart-head h4 { margin: 0; }
+.chart {
+  display: block;
   width: 100%;
-  max-width: 320px;
-  height: 18px;
-  border: var(--border-thin);
-  background: var(--bg-white);
-  accent-color: var(--c-blue);
-  appearance: none;
-  -webkit-appearance: none;
+  height: 110px;
+  border-bottom: var(--border-thin);
 }
-.signup-bar::-webkit-progress-bar {
-  background: var(--bg-white);
+.chart-users   { fill: var(--c-blue); }
+.chart-mail    { fill: var(--c-green); }
+.chart-events  { fill: var(--c-orange); }
+.chart-reports { fill: var(--c-purple); }
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
 }
-.signup-bar::-webkit-progress-value {
-  background: var(--c-blue);
-}
-.signup-bar::-moz-progress-bar {
-  background: var(--c-blue);
-}
-.signup-table td:last-child {
-  width: 50%;
+.chart-numbers summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: var(--space-3);
 }
 
 /* Long text in moderation lists wraps instead of stretching the table */
