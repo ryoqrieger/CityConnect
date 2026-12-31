@@ -91,6 +91,8 @@
 
   {# Hidden until static/js/theme.js runs: without JavaScript the button could not do anything #}
   <button type="button" class="btn btn-sm btn-block theme-toggle" data-theme-toggle hidden>Theme: Auto</button>
+  {# Shown by static/js/pwa.js only when the browser says the site can be installed #}
+  <button type="button" class="btn btn-sm btn-block btn-secondary install-button" data-install-app hidden>Install app</button>
 
   {% if current_user %}
     <div class="sidebar-footer">

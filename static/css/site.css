@@ -427,6 +427,8 @@ hr {
 /* ---------- Mobile menu ---------- */
 .theme-toggle { margin-top: var(--space-5); }
 .theme-toggle[hidden] { display: none; }
+.install-button { margin-top: var(--space-2); }
+.install-button[hidden] { display: none; }
 
 .hamburger {
   display: none;

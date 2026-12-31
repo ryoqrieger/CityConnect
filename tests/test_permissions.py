@@ -4,7 +4,8 @@ from django.urls import get_resolver
 
 from tests.base import DBTestCase, login, make_user
 
-PUBLIC = {'', 'about/', 'login/', 'signup/', 'signup/verify/', 'forgot-password/', 'health/', 'neighborhoods/'}
+PUBLIC = {'', 'about/', 'login/', 'signup/', 'signup/verify/', 'forgot-password/', 'health/', 'neighborhoods/',
+          'manifest.webmanifest', 'sw.js', 'offline/'}
 
 
 def fixed_routes():

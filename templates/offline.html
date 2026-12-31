@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% comment %}
+  Saved on the device by the service worker and shown when there is no internet. It must be the same
+  for everybody, so it has no menu, no messages and nothing about a signed-in person.
+{% endcomment %}
+{% block title %}You are offline{% endblock %}
+{% block menu_button %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block flash %}{% endblock %}
+
+{% block content %}
+<div class="empty-state">
+  <h1>You are offline</h1>
+  <p>CityConnect needs the internet to show this page. Check your connection, then try again.</p>
+  <div class="mt-2"><a class="btn btn-primary" href="/">Try again</a></div>
+</div>
+{% endblock %}

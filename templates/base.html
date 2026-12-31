@@ -9,6 +9,8 @@
   <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="48x48">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <meta name="theme-color" content="#FFB800">
+  <link rel="manifest" href="{% url 'core:manifest' %}">
+  <meta name="apple-mobile-web-app-title" content="CityConnect">
 
   <script src="{% static 'js/theme.js' %}"></script>
   <link rel="preload" href="{% static 'fonts/space-grotesk-400.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -17,16 +19,18 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 
+  {% block menu_button %}
   <button type="button" class="hamburger" id="hamburger-btn"
           aria-label="Toggle menu" aria-controls="sidebar" aria-expanded="false">☰</button>
   <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  {% endblock %}
 
   <div class="app-shell">
-    {% include 'includes/sidebar.html' %}
+    {% block sidebar %}{% include 'includes/sidebar.html' %}{% endblock %}
 
     <main class="main-area">
       <div class="page-container">
-        {% include 'includes/messages.html' %}
+        {% block flash %}{% include 'includes/messages.html' %}{% endblock %}
         {% block content %}{% endblock %}
       </div>
     </main>
@@ -34,6 +38,7 @@
 
   <script src="{% static 'js/layout.js' %}" defer></script>
   <script src="{% static 'js/prefetch.js' %}" defer></script>
+  <script src="{% static 'js/pwa.js' %}" defer></script>
   {% if current_user %}<script src="{% static 'js/badges.js' %}" data-url="{% url 'core:badges' %}" data-seconds="{{ badge_poll_seconds }}" defer></script>{% endif %}
   {% block extra_js %}{% endblock %}
 </body>
