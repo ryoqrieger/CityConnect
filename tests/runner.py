@@ -9,6 +9,7 @@ from django.contrib.auth.hashers import PBKDF2PasswordHasher
 from django.test import override_settings
 from django.test.runner import DiscoverRunner
 
+from apps.core import monitoring
 from apps.core.testdb import assert_test_database, prepare_database
 
 
@@ -20,6 +21,7 @@ class FastPBKDF2PasswordHasher(PBKDF2PasswordHasher):
 class CityConnectRunner(DiscoverRunner):
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
+        monitoring.stop()  # test errors are on purpose: never report them, even with SENTRY_DSN in .env
         # Fast password hashing, and plain static-file URLs (the production storage needs
         # `collectstatic` to have been run, which a test run should not depend on).
         self._overrides = override_settings(

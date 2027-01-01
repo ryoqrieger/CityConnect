@@ -121,6 +121,7 @@ def good_settings(**over):
                 EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend', EMAIL_HOST_USER='a@b.com',
                 EMAIL_HOST_PASSWORD='app-pass', LOGGING={'root': {'level': 'WARNING'}},
                 STORAGES={'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'}})
+    base.update(SENTRY_DSN='https://key@o0.ingest.sentry.io/1')
     base.update(over)
     return SimpleNamespace(**base)
 

@@ -57,6 +57,8 @@ def run_checks(conf):
         f'LOG_LEVEL is {level}; use WARNING or INFO so real errors reach the Vercel logs.')
     add('whitenoise' in conf.STORAGES['staticfiles']['BACKEND'], 'FAIL', 'Static files are served by WhiteNoise.',
         'STORAGES["staticfiles"] must use WhiteNoise so CSS and JS load on Vercel.')
+    add(bool(getattr(conf, 'SENTRY_DSN', '')), 'WARN', 'Error reporting (Sentry) is on.',
+        'SENTRY_DSN is empty, so nobody is told when the live site has an error.')
     results.append(_check_static_files(conf))
     return results
 

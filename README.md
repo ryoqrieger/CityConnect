@@ -15,23 +15,26 @@ But it's not just a CRUD app. Lowkey, a lot is happening behind the scenes:
 - The **last admin can't be removed**, even if two admins try to demote each other at the exact same time.
 - **Five real design patterns** (Decorator, Adapter, Singleton, Strategy, Factory), each solving an actual problem.
 - **Zero inline styles, zero inline scripts.** A strict Content-Security-Policy blocks them and a test keeps it that way. No cap.
-- **331 tests** that run on their own separate database, so my real data never gets touched.
+- **805 tests** that run on their own separate database, so my real data never gets touched.
 
 ## What's in the app
 
 | Section | What you get |
 |---|---|
 | Accounts | Email-verified signup (6-digit code), rate-limited login, password reset by email, change password |
+| Settings | Privacy choices, change email, sign out everywhere, download your data, delete your account |
 | Profile | Bio, interests, city, neighborhood, profile photo (stored in the database itself) |
-| Find People | Everyone in your city or neighborhood, ranked by shared interests |
+| Find People | Everyone in your city or neighborhood, ranked by shared interests, plus "people you may know" from mutual friends |
 | Friends | Send, accept, decline, cancel, remove. Restricted accounts can't be added |
-| Mail | Proper email-style Inbox, Sent and Bin with replies, restore and permanent delete. Friends only |
-| Groups | Public or private, posts, comments, group admins, member management |
-| Events | Made by group admins, limited spots, join and leave, tabs for upcoming, going, my groups, past |
-| Notifications | Friend requests, accepts, new mail, new events, and "an admin removed your stuff" notices |
+| Mail | Proper email-style Inbox, Sent and Bin with replies, restore and permanent delete, search, bulk actions, mark unread. Friends only |
+| Groups | Public or private, posts, comments, group admins, member management, invitations. A group never ends up without an admin |
+| Events | Made by group admins, limited spots, join and leave, tabs for upcoming, going, my groups, past. Waitlist when full, calendar download, reminders |
+| Notifications | Friend requests, accepts, new mail, events, waitlist spots, group invites and "an admin removed your stuff" notices. Badges update on their own |
 | Ratings | 1 to 5 stars and a comment, only for friends or people you've been to an event with |
 | Search | People and groups in one bar. Private stuff stays hidden, weird characters can't break it |
-| Admin panel | Live dashboard, restrict or promote users, delete content with a reason, full activity log |
+| Safety | Report people or content, block people |
+| Admin panel | Live dashboard with 30-day charts, report queue, restrict or promote users, delete content with a reason, full activity log |
+| Comfort | Dark mode, install it like an app, friendly offline page |
 
 The look is neo-brutalist: thick black borders, hard shadows, loud flat colors on cream. It's a little too much, on purpose.
 
@@ -82,7 +85,7 @@ sequenceDiagram
 2. **`repository.py` is the only place SQL lives.** Want to know why a page is slow? It's right there.
 3. **Templates just display.** They never decide anything.
 
-The apps: `core` (db helper, limiter, decorators, adapter, headers, search), `accounts`, `social`, `mail`, `groups`, `events`, `notifications`, `ratings` and `adminpanel`.
+The apps: `core` (db helper, limiter, decorators, adapter, headers, search), `accounts`, `social`, `mail`, `groups`, `events`, `notifications`, `ratings`, `reports` and `adminpanel`.
 
 > **Small flex:** the signed-in user is re-read from the database on **every** request. So when an admin restricts someone, they get kicked out of the session they already had open, instantly. And a freshly promoted admin gets in without logging out and back in.
 
@@ -105,13 +108,13 @@ Plain Postgres tables from one file, `schema/schema.sql`, plus one file of demo 
 |---|---|
 | Places | `city`, `neighborhood` |
 | People | `users`, `interest`, `user_interest` |
-| Social | `friendship`, `friendrequest`, `mail` |
-| Groups | `grouptable`, `group_interest`, `user_group`, `grouppost`, `groupcomment` |
-| Events | `event`, `event_participation` |
+| Social | `friendship`, `friendrequest`, `mail`, `user_block` |
+| Groups | `grouptable`, `group_interest`, `user_group`, `group_invite`, `grouppost`, `groupcomment` |
+| Events | `event`, `event_participation`, `event_waitlist` |
 | Feedback | `user_rating`, `notification` |
-| Admin | `admin_log` |
+| Admin and safety | `admin_log`, `report`, `rate_limit`, `email_change` |
 
-Django adds two tables of its own (`django_session` and `django_cache`) for logins and the rate limiter. That's it.
+Logins live in a signed cookie and rate limits in `rate_limit`, so a click does not cost extra database trips.
 
 ### The patterns
 
@@ -136,6 +139,7 @@ Django adds two tables of its own (`django_session` and `django_cache`) for logi
 
 #### Strategy: `accounts/matching.py`
 
+- Privacy choices (who sees your profile, who can mail you) are strategies too, in `accounts/privacy.py`
 - Find People can scope by **city** or **neighborhood**
 - Each scope is its own class that builds its own location filter, and a registry picks one by name at runtime
 - Unknown name falls back to city. A new scope is one new class and the view never changes
@@ -153,11 +157,12 @@ notify('content_removed', author_id, kind='post', label='Hikers', reason='Spam')
 
 ### Auth and sessions
 
-CityConnect skips Django's built-in user model. The `users` table is the source of truth, passwords are PBKDF2 hashes, and the session only stores the user id. `request.current_user` is `None` for guests and a dict for members. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+CityConnect skips Django's built-in user model. The `users` table is the source of truth, passwords are PBKDF2 hashes, and the signed session cookie holds the user id plus a password fingerprint, so changing your password signs out other devices. `request.current_user` is `None` for guests and a dict for members. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 
 ### The admin panel
 
-- **Dashboard:** users, restricted accounts, admins, groups, events (and how many are upcoming), posts, comments, ratings, new signups
+- **Dashboard:** users, restricted accounts, admins, groups, events (and how many are upcoming), posts, comments, ratings, new signups, and charts of sign-ups, mails, events and reports for the last 30 days
+- **Reports:** a queue of what people flagged, handled in the same place as moderation
 - **Users:** filter, search, then restrict, unrestrict, promote or demote. You can't restrict an admin, can't promote a restricted user, and can't touch your own account
 - **Moderation:** delete groups, events, posts, comments and ratings with a confirm page and an optional reason. Deleting a group makes you type its name first
 - **Activity log:** every action with who, what, to whom and why
@@ -171,6 +176,7 @@ CityConnect skips Django's built-in user model. The `users` table is the source 
 - Login, signup codes, mail, group posts, search, event creation, ratings and admin actions are all **rate limited**
 - The `next` redirect parameter only accepts local paths
 - **No default settings.** Everything comes from environment variables, so a missing one fails loudly instead of quietly using something weak
+- Error reports carry no names, emails, cookies, form data or variable values, and reset links are cut out
 - `check_deploy` refuses to approve DEBUG on, a weak secret, wildcard hosts, http cookies, a local database or stale static files. `smoke_test` then pokes the live site from the outside
 
 ### Frontend
@@ -178,8 +184,11 @@ CityConnect skips Django's built-in user model. The `users` table is the source 
 - **Server-rendered Django templates.** Every page extends one `base.html`. No React, no build step
 - **One design system in CSS variables.** Colors, radii, spacing and shadows in a single file, so re-theming is a few-line change
 - Five accent colors on cream, with black text anywhere white would fail contrast
-- Vanilla JS only for small stuff like the mobile menu and dismissing alerts
-- A tiny skyline favicon in the browser tab, because even the tab deserves to look good
+- Vanilla JS only for small stuff: mobile menu, alerts, live badges, theme, install button
+- Light, dark or follow-the-device theme, set before the page paints so nothing flashes
+- Installable app: the service worker saves design files and an offline page, never your private pages
+- One self-hosted font and one stylesheet, with menu pages fetched ahead so clicks feel quick
+- A tiny skyline icon in the browser tab, because even the tab deserves to look good
 
 ### Where it lives
 
@@ -190,9 +199,11 @@ flowchart TB
     FN --> WN[WhiteNoise<br/>static files]
     FN -->|psycopg2, SSL| NEON[(Neon Postgres)]
     FN -->|SMTP over TLS| SMTP[Gmail SMTP]
+    FN -.->|errors| SENTRY[Sentry]
+    GH -->|every push| CI[GitHub Actions<br/>all tests]
 ```
 
-Vercel runs the app as a serverless function in Singapore, close to the database. Serverless functions come and go, so the app opens one short connection per request instead of keeping a pool that goes stale. Avatars, sessions and rate-limit counters all live in the database, so nothing important sits on a disk that disappears.
+Vercel runs the app as a serverless function in Singapore, close to the database. Serverless functions come and go, so each request opens one short connection and reuses it for every query, instead of keeping a pool that goes stale. Avatars and rate-limit counters live in the database and sessions in the cookie, so nothing important sits on a disk that disappears.
 
 ## Project layout
 
@@ -203,20 +214,22 @@ CityConnect/
 │   ├── core/               # db helper, limiter, decorators, adapter, registry, middleware, tooling
 │   ├── accounts/           # signup, login, passwords, profile, matching strategies
 │   ├── social/             # friends and requests
-│   ├── mail/               # inbox, sent, bin
+│   ├── mail/               # inbox, sent, bin, search
 │   ├── groups/             # groups, posts, comments
 │   ├── events/             # events and attendance
 │   ├── notifications/      # factory, sender, pages
 │   ├── ratings/            # ratings
+│   ├── reports/            # reporting people and content
 │   └── adminpanel/         # dashboard, moderation, users, activity log
 ├── templates/              # base.html, per-app pages, error pages
-├── static/                 # css, js, favicon
+├── static/                 # css, js, fonts, icons
 ├── schema/                 # schema.sql and dummy_data.sql
-├── tests/                  # 335 tests
+├── tests/                  # 805 tests
+├── .github/workflows/      # tests on every push
 └── vercel.json
 ```
 
-It also ships four custom commands: `run_tests` (safe test run), `check_db` (database health), `check_deploy` (pre-flight safety check) and `smoke_test` (checks a live site from outside).
+Custom commands: `run_tests` (safe test run), `check_db` (database health), `check_deploy` (pre-flight safety check), `smoke_test` (checks a live site from outside), `send_event_reminders`, `fix_groups_without_admin` and `send_test_error`.
 
 ## Design choices (aka why I built it like this)
 
@@ -228,8 +241,9 @@ It also ships four custom commands: `run_tests` (safe test run), `check_db` (dat
 
 ## Tests
 
-331 tests, and they do real stuff:
+805 tests, and they do real stuff:
 
+- **Run on every push.** GitHub Actions runs the whole suite against a fresh PostgreSQL.
 - **Separate database.** The test command refuses to run unless `TEST_DATABASE_URL` is set, differs from the real database and has "test" in its name. Three independent checks make sure real data can't be touched.
 - **Real behavior, not vibes.** Tests log in through the actual login view and hit the actual URLs.
 - **Race tests.** Eight threads fight for the last event spot. Two admins demote each other at once. The right number win.
@@ -248,4 +262,5 @@ It also ships four custom commands: `run_tests` (safe test run), `check_db` (dat
 | Frontend | Django templates, CSS variables, vanilla JS |
 | Static files | WhiteNoise |
 | Hosting | Vercel |
+| Checks and alerts | GitHub Actions, Sentry |
 | Testing | Django test runner on a separate Postgres database |

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',  # must be second
+    'apps.core.monitoring.SendReportsMiddleware',  # lets an error report leave before the server pauses
     'apps.core.middleware.RequestConnectionMiddleware',  # one database connection per request
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -180,6 +181,11 @@ STORAGES = {
         'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
     },
 }
+
+# ---------------------------------------------------------------------------
+# Error reporting (Sentry). Empty = off. Started in apps/core/apps.py.
+# ---------------------------------------------------------------------------
+SENTRY_DSN = config('SENTRY_DSN')
 
 # ---------------------------------------------------------------------------
 # Logging - errors are logged server-side; users only ever see generic text.

@@ -9,3 +9,4 @@ schema/
 *.md
 .vscode/
 .idea/
+.github/
